@@ -334,19 +334,6 @@ export function reporteEvento(detalle: DetalleEvento, articulos: ArticuloPrecio[
     })
   }
 
-  if (opciones.incluirCostos) {
-    secciones.push({
-      titulo: 'Costos',
-      columnas: [{ titulo: 'Barra' }, { titulo: `Total a ${precio}`, tipo: 'pesos' }],
-      filas: costos.barras.map((b) => [nombreBarra(b.barra_id), b.total]),
-      total: ['Total general', costos.total],
-      nota:
-        'El detalle de cada barra (cantidades consumidas, precios y totales por artículo) está en la sección de cada barra.' +
-        `${TIPOS_BARRA[tipo].nombre}: se calcula con ${precio}.` +
-        (costos.sinPrecio.length ? ` Sin ${precio} (no se suman): ${costos.sinPrecio.join(', ')}.` : ''),
-    })
-  }
-
   // Caja (si se cargó algo): los mismos números que la pestaña Caja (con cajeros, Barras es la suma de las cajas)
   const { datos: c } = cajaDelEvento(detalle)
   const hayCaja = cajaCargada(c, detalle.gastos)
@@ -433,7 +420,9 @@ export function reporteEvento(detalle: DetalleEvento, articulos: ArticuloPrecio[
     ['Cortesías', cortesias.cantidadRetiros ? `${cortesias.cantidadRetiros} (${textoTotalRetiros(cortesias)})` : '0'],
   ]
   if (opciones.incluirCostos) {
+    // El total de cada barra está en la última columna de su tabla; acá va el total general
     datos.push(['Tipo de barra', `${TIPOS_BARRA[tipo].nombre} (${precio})`], [`Total a ${precio}`, textoCelda(costos.total, 'pesos')])
+    if (costos.sinPrecio.length) datos.push([`Sin ${precio} (no se suman)`, costos.sinPrecio.join(', ')])
   }
   if (hayCaja) {
     datos.push(['Venta total + boletería + guardarropas', textoCelda(caja.ventaTotalGeneral, 'pesos')], ['Retiro a caja fuerte', textoCelda(caja.retiroCajaFuerte, 'pesos')])

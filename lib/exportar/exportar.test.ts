@@ -91,9 +91,9 @@ const detalle: DetalleEvento = {
 }
 
 describe('Resumen de evento', () => {
-  it('con costos: tiene consumo, barras, retiros, tragos, bebida abierta y costos', () => {
+  it('con costos: tiene consumo, barras (con su total), retiros, tragos y bebida abierta, sin tabla de costos repetida', () => {
     const r = reporteEvento(detalle, articulos, { incluirCostos: true })
-    expect(r.secciones.map((s) => s.titulo)).toEqual(['Consumo total por artículo', 'Barra 1', 'Barra VIP', 'Retiros de personal', 'Cortesías', 'Tragos y vasos retirados', 'Bebida abierta', 'Costos'])
+    expect(r.secciones.map((s) => s.titulo)).toEqual(['Consumo total por artículo', 'Barra 1', 'Barra VIP', 'Retiros de personal', 'Cortesías', 'Tragos y vasos retirados', 'Bebida abierta'])
     // cortesía de trago: cuenta en el detalle y en el total
     const cort = r.secciones.find((s) => s.titulo === 'Cortesías')!
     expect(cort.filas).toEqual([['Mesa 1', 'Trago Absolut', 3, 'vasos', 'Barra 1', expect.any(String)]])
@@ -112,13 +112,8 @@ describe('Resumen de evento', () => {
     expect(barra1.total).toEqual(['Total Barra 1', null, null, null, null, null, 10])
     const vip = r.secciones.find((s) => s.titulo === 'Barra VIP')!
     expect(vip.filas[0]).toEqual(['Coca Cola', 5, 5, 0, 10, 1, 10])
-    // Costos: resumen por barra y total general
-    const costos = r.secciones.find((s) => s.titulo === 'Costos')!
-    expect(costos.filas).toEqual([
-      ['Barra 1', 10],
-      ['Barra VIP', 10],
-    ])
-    expect(costos.total).toEqual(['Total general', 20])
+    // El total general va en los datos de arriba (no hay tabla de costos aparte)
+    expect(r.datos.find((d) => d[0] === 'Total a precio costo')?.[1]).toBe('$ 20,00')
     expect(r.datos.find((d) => d[0] === 'Tipo de barra')?.[1]).toBe('Barra propia (precio costo)')
     expect(r.textoWhatsApp).toContain('*Total a precio costo:* $ 20,00')
     expect(r.nombreArchivo).toBe('evento-casamiento-garcia-2026-11-20')
@@ -128,7 +123,7 @@ describe('Resumen de evento', () => {
     const barra1 = r.secciones.find((s) => s.titulo === 'Barra 1')!
     expect(barra1.columnas[5].titulo).toBe('Precio mayorista')
     expect(barra1.filas[0]).toEqual(['Coca Cola', 12, 0, 2, 10, 2, 20])
-    expect(r.secciones.find((s) => s.titulo === 'Costos')!.total).toEqual(['Total general', 40])
+    expect(r.datos.find((d) => d[0] === 'Total a precio mayorista')?.[1]).toBe('$ 40,00')
     expect(r.textoWhatsApp).toContain('*Total a precio mayorista:* $ 40,00')
   })
   it('sin costos (para quien no gestiona eventos) no muestra precios', () => {
@@ -146,7 +141,7 @@ describe('Archivos', () => {
     const blob = await reporteAExcel(r)
     const libro = new ExcelJS.Workbook()
     await libro.xlsx.load(await blob.arrayBuffer())
-    expect(libro.worksheets.map((h) => h.name)).toEqual(['Resumen', 'Consumo total por artículo', 'Barra 1', 'Barra VIP', 'Retiros de personal', 'Cortesías', 'Tragos y vasos retirados', 'Bebida abierta', 'Costos'])
+    expect(libro.worksheets.map((h) => h.name)).toEqual(['Resumen', 'Consumo total por artículo', 'Barra 1', 'Barra VIP', 'Retiros de personal', 'Cortesías', 'Tragos y vasos retirados', 'Bebida abierta'])
     const consumo = libro.getWorksheet('Consumo total por artículo')!
     expect(consumo.getRow(2).getCell(1).value).toBe('Coca Cola')
     expect(consumo.getRow(2).getCell(2).value).toBe(20) // número real, no texto
