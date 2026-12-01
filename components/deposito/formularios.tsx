@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Aviso, Boton, Campo, Selector, cx } from '@/components/ui'
 import { ajustePorConteo, coincideBusqueda, esCantidadValida } from '@/lib/calculos/stock'
-import { useCargarMovimientos, useGuardarArticulo } from '@/lib/datos'
+import { calcularMayorista, useCargarMovimientos, useConfigurarMayorista, useGuardarArticulo, usePorcentajeMayorista } from '@/lib/datos'
 import { useGuardarProveedor, useProveedores } from '@/lib/proveedores'
 import { ahoraParaInput, detalleArticulo, formatoCantidad, leerPrecio, mensajeError } from '@/lib/formato'
 import { useSesion } from '@/lib/sesion'
@@ -23,6 +23,14 @@ export function FormArticulo({ articulo, alTerminar }: { articulo?: Articulo; al
   const [costo, setCosto] = useState(articulo?.precio_costo?.toString().replace('.', ',') ?? '')
   const [mayorista, setMayorista] = useState(articulo?.precio_mayorista?.toString().replace('.', ',') ?? '')
   const [error, setError] = useState('')
+  // Mayorista automático: costo + el porcentaje del local (si está configurado)
+  const { data: porcentaje } = usePorcentajeMayorista()
+  const hayPorcentaje = verPrecios && porcentaje != null
+  // Artículo nuevo: automático por defecto si hay porcentaje · existente: lo que tenía
+  const [autoElegido, setAutoElegido] = useState<boolean | null>(articulo ? !!articulo.mayorista_automatico : null)
+  const automatico = hayPorcentaje && (autoElegido ?? true)
+  const pcVista = leerPrecio(costo)
+  const mayoristaCalculado = calcularMayorista(pcVista == null || Number.isNaN(pcVista) ? null : pcVista, porcentaje)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -33,7 +41,7 @@ export function FormArticulo({ articulo, alTerminar }: { articulo?: Articulo; al
     if (!nombre.trim()) return setError('El nombre es obligatorio.')
     if (!Number.isInteger(min) || min < 0) return setError('El stock mínimo tiene que ser un número entero, 0 o más.')
     if (Number.isNaN(pc) || (pc ?? 0) < 0) return setError('El precio de costo no es válido.')
-    if (Number.isNaN(pm) || (pm ?? 0) < 0) return setError('El precio mayorista no es válido.')
+    if (!automatico && (Number.isNaN(pm) || (pm ?? 0) < 0)) return setError('El precio mayorista no es válido.')
     try {
       await guardar.mutateAsync({
         id: articulo?.id,
@@ -43,7 +51,8 @@ export function FormArticulo({ articulo, alTerminar }: { articulo?: Articulo; al
           tamano: tamano.trim() || null,
           unidad,
           stock_minimo: min,
-          ...(verPrecios ? { precio_costo: pc, precio_mayorista: pm } : {}),
+          // Si es automático, el mayorista lo calcula la base (costo + %)
+          ...(verPrecios ? { precio_costo: pc, mayorista_automatico: automatico, ...(automatico ? {} : { precio_mayorista: pm }) } : {}),
         },
       })
       alTerminar()
@@ -85,14 +94,34 @@ export function FormArticulo({ articulo, alTerminar }: { articulo?: Articulo; al
             onChange={(e) => setCosto(e.target.value)}
             ayuda="Para eventos con barra propia"
           />
-          <Campo
-            etiqueta="Precio mayorista"
-            inputMode="decimal"
-            placeholder="Opcional"
-            value={mayorista}
-            onChange={(e) => setMayorista(e.target.value)}
-            ayuda="Para eventos con barra concesionada"
-          />
+          {automatico ? (
+            <Campo
+              etiqueta="Precio mayorista"
+              value={mayoristaCalculado == null ? '' : mayoristaCalculado.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
+              placeholder="Cargá el costo"
+              disabled
+              readOnly
+              ayuda={`Automático: costo + ${porcentaje?.toLocaleString('es-AR')}%`}
+            />
+          ) : (
+            <Campo
+              etiqueta="Precio mayorista"
+              inputMode="decimal"
+              placeholder="Opcional"
+              value={mayorista}
+              onChange={(e) => setMayorista(e.target.value)}
+              ayuda="Para eventos con barra concesionada"
+            />
+          )}
+          {hayPorcentaje && (
+            <label className="col-span-2 flex cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5 accent-zinc-300" checked={automatico} onChange={(e) => setAutoElegido(e.target.checked)} />
+              <span>
+                Mayorista automático (costo + {porcentaje?.toLocaleString('es-AR')}%)
+                <span className="block text-xs text-suave">Si lo destildás, el mayorista se carga a mano.</span>
+              </span>
+            </label>
+          )}
         </div>
       )}
       {error && <Aviso>{error}</Aviso>}
@@ -446,3 +475,99 @@ export function ElegirProveedor({ valor, alCambiar }: { valor: string; alCambiar
     </div>
   )
 }
+
+// ------------------------------------------------------------------ Mayorista automático (costo + %)
+
+export function FormMayoristaAutomatico({ articulos, alTerminar }: { articulos: Articulo[]; alTerminar: (mensaje?: string) => void }) {
+  const { data: actual, isPending } = usePorcentajeMayorista()
+  const configurar = useConfigurarMayorista()
+  const [texto, setTexto] = useState<string | null>(null)
+  const [aTodos, setATodos] = useState(false)
+  const [error, setError] = useState('')
+  const valor = texto ?? (actual == null ? '' : String(actual).replace('.', ','))
+  const pct = valor.trim() === '' ? null : Number(valor.trim().replace(',', '.'))
+  const automaticos = articulos.filter((a) => a.mayorista_automatico).length
+  const manuales = articulos.length - automaticos
+  const ejemplo = articulos.find((a) => a.precio_costo != null)
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (pct == null) return setError('Poné el porcentaje (por ejemplo 40). Si querés apagarlo, tocá "Apagar".')
+    if (!Number.isFinite(pct) || pct < 0 || pct > 1000) return setError('El porcentaje tiene que ser un número entre 0 y 1000.')
+    if (
+      aTodos &&
+      manuales > 0 &&
+      !confirm(
+        `Vas a pasar ${manuales} ${manuales === 1 ? 'artículo' : 'artículos'} con mayorista cargado a mano a automático (costo + ${pct}%).\n\nEl precio mayorista anterior queda guardado en el Historial. ¿Seguir?`,
+      )
+    )
+      return
+    try {
+      await configurar.mutateAsync({ porcentaje: pct, aplicarATodos: aTodos })
+      alTerminar(aTodos ? `Mayorista automático (costo + ${pct}%) aplicado a todos los artículos.` : `Porcentaje guardado: costo + ${pct}%.`)
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  async function apagar() {
+    if (!confirm('¿Apagar el mayorista automático? Todos los artículos quedan con el precio mayorista que tienen ahora, para cargarlo a mano.')) return
+    try {
+      await configurar.mutateAsync({ porcentaje: null, aplicarATodos: false })
+      alTerminar('Mayorista automático apagado: los precios quedaron como estaban, ahora se cargan a mano.')
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  if (isPending) return <p className="py-6 text-center text-suave">Cargando…</p>
+
+  return (
+    <form onSubmit={guardar} className="space-y-4">
+      <p className="text-sm text-suave">
+        El precio mayorista se calcula solo: <b className="text-tinta">precio de costo + el porcentaje</b>. Si cambiás el costo de un artículo o el porcentaje,
+        se actualiza solo. En cada artículo podés elegir si su mayorista es automático o a mano.
+      </p>
+      <Campo
+        etiqueta="Porcentaje sobre el costo (%)"
+        inputMode="decimal"
+        placeholder="Ej: 40"
+        value={valor}
+        onChange={(e) => setTexto(e.target.value)}
+        autoFocus
+      />
+      {ejemplo && pct != null && Number.isFinite(pct) && (
+        <p className="rounded-lg bg-realce px-3 py-2 text-sm">
+          Ejemplo: {ejemplo.nombre} cuesta {formatoPesosSimple(ejemplo.precio_costo!)} → mayorista{' '}
+          <b>{formatoPesosSimple(calcularMayorista(ejemplo.precio_costo, pct)!)}</b>
+        </p>
+      )}
+      <p className="text-xs text-suave">
+        Hoy: {automaticos} {automaticos === 1 ? 'artículo automático' : 'artículos automáticos'} · {manuales} a mano.
+      </p>
+      <label className="flex cursor-pointer items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 accent-zinc-300" checked={aTodos} onChange={(e) => setATodos(e.target.checked)} />
+        <span>
+          Aplicar a <b>todos</b> los artículos
+          <span className="block text-xs text-suave">
+            Si no lo tildás, solo se recalculan los que ya son automáticos (y los artículos nuevos). Los cargados a mano no se tocan.
+          </span>
+        </span>
+      </label>
+      {error && <Aviso>{error}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        {actual != null && (
+          <Boton variante="secundario" onClick={apagar} cargando={configurar.isPending}>
+            Apagar
+          </Boton>
+        )}
+        <Boton type="submit" className="flex-1" cargando={configurar.isPending}>
+          Guardar
+        </Boton>
+      </div>
+    </form>
+  )
+}
+
+const formatoPesosSimple = (v: number) => '$ ' + v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

@@ -14,6 +14,8 @@ export interface Articulo {
   stock_minimo: number
   precio_costo: number | null
   precio_mayorista: number | null
+  /** true: el mayorista se calcula solo (costo + el porcentaje del local) */
+  mayorista_automatico?: boolean
   activo: boolean
   creado_en: string
   actualizado_en: string
@@ -26,7 +28,7 @@ export interface Articulo {
 
 export type ArticuloEditable = Pick<
   Articulo,
-  'nombre' | 'marca' | 'tamano' | 'unidad' | 'stock_minimo' | 'precio_costo' | 'precio_mayorista'
+  'nombre' | 'marca' | 'tamano' | 'unidad' | 'stock_minimo' | 'precio_costo' | 'precio_mayorista' | 'mayorista_automatico'
 >
 
 export interface Movimiento {

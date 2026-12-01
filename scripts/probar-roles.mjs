@@ -69,3 +69,29 @@ ok((await filas(noche, 'evento_cajeros')) === 1 && (await filas(noche, 'bebida_a
 ok(!(await noche.from('cajero_retiros').insert({ cajero_id: cajero, monto: 5 })).error, 'noche: carga retiros de cajeros')
 
 await admin.rpc('mandar_a_papelera', { p_tipo: 'evento', p_id: ev })
+
+// ---- Mayorista automático (costo + %)
+{
+  const sufijo2 = Date.now()
+  const a1 = (await admin.from('articulos').insert({ local_id: local, nombre: 'Prueba mayorista A ' + sufijo2, precio_costo: 1000, precio_mayorista: 1234 }).select('id').single()).data.id
+  const a2 = (await admin.from('articulos').insert({ local_id: local, nombre: 'Prueba mayorista B ' + sufijo2, precio_costo: 2000, precio_mayorista: 9999 }).select('id').single()).data.id
+  const may = async (id) => Number((await admin.from('stock_articulos').select('precio_mayorista').eq('id', id).single()).data?.precio_mayorista)
+  ok(!!(await dep.rpc('configurar_mayorista', { p_local: local, p_porcentaje: 40 })).error, 'depósito: NO puede configurar el porcentaje')
+  ok((await dep.rpc('porcentaje_mayorista', { p_local: local })).data == null, 'depósito: NO ve el porcentaje')
+  await admin.rpc('configurar_mayorista', { p_local: local, p_porcentaje: 40 })
+  ok(Number((await admin.rpc('porcentaje_mayorista', { p_local: local })).data) === 40, 'admin: porcentaje guardado (40%)')
+  ok((await may(a1)) === 1234 && (await may(a2)) === 9999, 'los mayoristas cargados a mano NO se tocan')
+  await admin.from('articulos').update({ mayorista_automatico: true }).eq('id', a1)
+  ok((await may(a1)) === 1400, 'un artículo automático: 1000 + 40% = 1400')
+  await admin.from('articulos').update({ precio_costo: 1500 }).eq('id', a1)
+  ok((await may(a1)) === 2100, 'cambia el costo → el mayorista se recalcula (2100)')
+  await admin.rpc('configurar_mayorista', { p_local: local, p_porcentaje: 50 })
+  ok((await may(a1)) === 2250 && (await may(a2)) === 9999, 'cambia el porcentaje → recalcula solo los automáticos')
+  await admin.rpc('configurar_mayorista', { p_local: local, p_porcentaje: 50, p_aplicar_a_todos: true })
+  ok((await may(a2)) === 3000, '"aplicar a todos" pasa los manuales a automático')
+  await admin.rpc('configurar_mayorista', { p_local: local, p_porcentaje: null })
+  ok((await may(a1)) === 2250 && (await may(a2)) === 3000, 'apagar: los precios quedan como estaban')
+  ok((await admin.from('articulos').select('mayorista_automatico').eq('id', a1).single()).data?.mayorista_automatico === false, 'apagar: los artículos vuelven a manual')
+  await admin.rpc('mandar_a_papelera', { p_tipo: 'articulo', p_id: a1 })
+  await admin.rpc('mandar_a_papelera', { p_tipo: 'articulo', p_id: a2 })
+}

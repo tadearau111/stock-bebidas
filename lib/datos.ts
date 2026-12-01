@@ -52,6 +52,41 @@ export function useGuardarArticulo() {
   })
 }
 
+// ---------------------------------------------------------------- Mayorista automático (costo + %)
+
+/** Porcentaje del local para el mayorista automático (null = apagado). Solo con permiso para ver precios. */
+export function usePorcentajeMayorista() {
+  const localId = useLocalId()
+  return useQuery({
+    queryKey: ['porcentaje-mayorista', localId],
+    enabled: !!localId,
+    queryFn: async () => {
+      const v = lanzar(await supabase().rpc('porcentaje_mayorista', { p_local: localId })) as number | string | null
+      return v == null ? null : Number(v)
+    },
+  })
+}
+
+/** Guarda el porcentaje y recalcula; con aplicarATodos pasa todos los artículos a automático. */
+export function useConfigurarMayorista() {
+  const localId = useLocalId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ porcentaje, aplicarATodos }: { porcentaje: number | null; aplicarATodos: boolean }) =>
+      lanzar(await supabase().rpc('configurar_mayorista', { p_local: localId, p_porcentaje: porcentaje, p_aplicar_a_todos: aplicarATodos })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['porcentaje-mayorista'] })
+      qc.invalidateQueries({ queryKey: ['articulos'] })
+    },
+  })
+}
+
+/** Mayorista = costo + porcentaje (igual que la base), redondeado a centavos. */
+export function calcularMayorista(costo: number | null | undefined, porcentaje: number | null | undefined): number | null {
+  if (costo == null || porcentaje == null || Number.isNaN(costo)) return null
+  return Math.round(costo * (1 + porcentaje / 100) * 100) / 100
+}
+
 export function useBorrarArticulo() {
   const refrescar = useRefrescarDeposito()
   return useMutation({

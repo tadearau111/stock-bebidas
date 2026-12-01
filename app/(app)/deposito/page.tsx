@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { FormAjuste, FormArticulo, FormIngreso } from '@/components/deposito/formularios'
+import { FormAjuste, FormArticulo, FormIngreso, FormMayoristaAutomatico } from '@/components/deposito/formularios'
 import { ListaProveedores, ListaTragos } from '@/components/deposito/Tragos'
 import { BotonesExportar } from '@/components/Exportar'
 import { reporteDeposito, reporteFaltantes } from '@/lib/exportar/reportes'
@@ -23,6 +23,7 @@ type Accion =
   | { tipo: 'opciones'; articulo: Articulo }
   | { tipo: 'tragos' }
   | { tipo: 'proveedores' }
+  | { tipo: 'mayorista' }
   | null
 
 export default function PaginaDeposito() {
@@ -65,6 +66,11 @@ export default function PaginaDeposito() {
           {(puede('ingresos.cargar') || puede('articulos.editar')) && (
             <Boton variante="secundario" onClick={() => setAccion({ tipo: 'proveedores' })}>
               Proveedores
+            </Boton>
+          )}
+          {puede('articulos.editar') && puede('precios.ver') && (
+            <Boton variante="secundario" onClick={() => setAccion({ tipo: 'mayorista' })}>
+              Mayorista %
             </Boton>
           )}
           {puede('articulos.editar') && (
@@ -197,7 +203,10 @@ export default function PaginaDeposito() {
                     {puede('precios.ver') && (
                       <>
                         <td className="tabular px-4 py-2.5 text-right">{formatoPesos(a.precio_costo)}</td>
-                        <td className="tabular px-4 py-2.5 text-right">{formatoPesos(a.precio_mayorista)}</td>
+                        <td className="tabular px-4 py-2.5 text-right">
+                          {formatoPesos(a.precio_mayorista)}
+                          {a.mayorista_automatico && <span className="ml-1 text-[10px] text-suave">auto</span>}
+                        </td>
                       </>
                     )}
                     <td className="px-4 py-2.5 text-right">
@@ -218,6 +227,9 @@ export default function PaginaDeposito() {
 
       <Ventana abierta={accion?.tipo === 'proveedores'} alCerrar={() => cerrar()} titulo="Proveedores">
         {accion?.tipo === 'proveedores' && <ListaProveedores />}
+      </Ventana>
+      <Ventana abierta={accion?.tipo === 'mayorista'} alCerrar={() => cerrar()} titulo="Precio mayorista automático">
+        {accion?.tipo === 'mayorista' && <FormMayoristaAutomatico articulos={articulos ?? []} alTerminar={cerrar} />}
       </Ventana>
       <Ventana abierta={accion?.tipo === 'tragos'} alCerrar={() => cerrar()} titulo="Tragos y vasos">
         {accion?.tipo === 'tragos' && <ListaTragos />}
@@ -290,7 +302,7 @@ function OpcionesArticulo({
         {fila('Stock mínimo', formatoCantidad(a.stock_minimo, a.unidad))}
         {a.bajo_minimo && fila('Falta comprar', formatoCantidad(a.faltante, a.unidad), true)}
         {puede('precios.ver') && fila('Precio de costo', formatoPesos(a.precio_costo))}
-        {puede('precios.ver') && fila('Precio mayorista', formatoPesos(a.precio_mayorista))}
+        {puede('precios.ver') && fila('Precio mayorista', formatoPesos(a.precio_mayorista) + (a.mayorista_automatico ? ' (automático)' : ''))}
       </dl>
       {!a.activo && <Aviso tipo="info">Este artículo está desactivado: no aparece para cargar ingresos ni en las barras.</Aviso>}
       {error && <Aviso>{error}</Aviso>}
