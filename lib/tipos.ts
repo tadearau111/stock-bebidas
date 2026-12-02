@@ -1,3 +1,4 @@
+import type { ItemAdministracion } from './calculos/administracion'
 import type { DatosCaja } from './calculos/caja'
 import type { TipoBarra } from './calculos/evento'
 import type { TipoMovimiento } from './calculos/stock'
@@ -71,6 +72,7 @@ export type Permiso =
   | 'eventos.caja'
   | 'eventos.resumen'
   | 'precios.ver'
+  | 'eventos.administracion'
   | 'usuarios.gestionar'
   | 'historial.ver'
   | 'info.ver'
@@ -201,6 +203,8 @@ export interface DetalleEvento {
   gastos: GastoDB[]
   cajeros: CajeroDB[]
   retirosCajeros: RetiroCajeroDB[]
+  /** Ingresos y egresos cargados a mano en Administración (solo quien tiene permiso) */
+  administracion: ItemAdministracion[]
 }
 
 // ------------------------------------------------------------------ Info

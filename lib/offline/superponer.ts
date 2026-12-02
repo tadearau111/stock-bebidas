@@ -4,7 +4,7 @@
 import type { DetalleEvento } from '../tipos'
 import type { Fila, Operacion, Pendiente } from './cola'
 
-type Lista = 'barras' | 'lineas' | 'retiros' | 'bebidaAbierta' | 'gastos' | 'cajeros' | 'retirosCajeros'
+type Lista = 'barras' | 'lineas' | 'retiros' | 'bebidaAbierta' | 'gastos' | 'cajeros' | 'retirosCajeros' | 'administracion'
 
 const LISTA_DE: Record<string, Lista | 'reposiciones'> = {
   barras: 'barras',
@@ -15,6 +15,7 @@ const LISTA_DE: Record<string, Lista | 'reposiciones'> = {
   evento_gastos: 'gastos',
   evento_cajeros: 'cajeros',
   cajero_retiros: 'retirosCajeros',
+  evento_administracion: 'administracion',
 }
 
 type ConId = { id: string }
@@ -30,6 +31,7 @@ function copiar(d: DetalleEvento): DetalleEvento {
     gastos: [...d.gastos],
     cajeros: [...(d.cajeros ?? [])],
     retirosCajeros: [...(d.retirosCajeros ?? [])],
+    administracion: [...(d.administracion ?? [])],
   }
 }
 
@@ -101,6 +103,9 @@ function aplicar(d: DetalleEvento, op: Operacion, yo: string): void {
         case 'retiro_cajero':
           sacar('retirosCajeros', (x) => x.id === id)
           break
+        case 'administracion':
+          sacar('administracion', (x) => x.id === id)
+          break
       }
       break
     }
@@ -118,6 +123,7 @@ export function superponerPendientes(detalle: DetalleEvento, pendientes: Pendien
   d.bebidaAbierta.sort((a, b) => b.hora.localeCompare(a.hora))
   d.gastos.sort((a, b) => a.hora.localeCompare(b.hora))
   d.retirosCajeros.sort((a, b) => a.hora.localeCompare(b.hora))
+  d.administracion.sort((a, b) => a.hora.localeCompare(b.hora))
   for (const l of d.lineas) l.reposiciones.sort((a, b) => a.hora.localeCompare(b.hora))
   d.lineas.sort((a, b) => a.articulo.nombre.localeCompare(b.articulo.nombre, 'es'))
   return d

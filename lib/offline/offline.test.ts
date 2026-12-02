@@ -23,6 +23,7 @@ const base: DetalleEvento = {
   gastos: [],
   cajeros: [],
   retirosCajeros: [],
+  administracion: [],
 }
 
 let n = 0

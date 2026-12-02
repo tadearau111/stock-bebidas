@@ -1,0 +1,48 @@
+// Prueba de la Administración del evento contra el Supabase LOCAL (no se usa en producción).
+// Uso: PUBLISHABLE_KEY=... SECRET_KEY=... node scripts/probar-administracion.mjs
+import { createClient } from '@supabase/supabase-js'
+const URL = 'http://127.0.0.1:54321'
+const { PUBLISHABLE_KEY, SECRET_KEY } = process.env
+const servicio = createClient(URL, SECRET_KEY, { auth: { persistSession: false } })
+const ok = (cond, msg) => { console.log((cond ? '✔ ' : '✘ ') + msg); if (!cond) process.exitCode = 1 }
+const sufijo = Date.now()
+
+async function entrar(email, nombre) {
+  if (nombre) await servicio.auth.admin.createUser({ email, password: 'prueba1234', email_confirm: true, user_metadata: { nombre } })
+  const c = createClient(URL, PUBLISHABLE_KEY, { auth: { persistSession: false } })
+  const { data, error } = await c.auth.signInWithPassword({ email, password: 'prueba1234' })
+  if (error) throw error
+  return { c, id: data.user.id }
+}
+
+const { c: admin } = await entrar('admin@salon.local')
+const local = (await admin.rpc('mi_acceso')).data[0].local_id
+const cajaFuerte = async () => JSON.stringify((await admin.rpc('caja_fuerte_eventos', { p_local: local })).data)
+const antes = await cajaFuerte()
+
+const ev = (await admin.from('eventos').insert({ local_id: local, nombre: 'Prueba administración ' + sufijo, fecha: '2026-11-20', personas: 10 }).select('id').single()).data.id
+const r1 = await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'Alquiler', monto: 300000, forma_pago: 'transferencia' }).select('*').single()
+ok(!r1.error && r1.data.local_id === local, 'admin: carga un egreso (toma el local del evento)')
+ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 5, forma_pago: 'cheque' })).error, 'solo efectivo o transferencia')
+ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 0, forma_pago: 'efectivo' })).error, 'no se puede cargar $ 0')
+await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'ingreso', concepto: 'Seña', monto: 200000, forma_pago: 'efectivo' })
+ok((await cajaFuerte()) === antes, 'NO toca la caja fuerte')
+ok(!(await admin.from('evento_caja').select('evento_id').eq('evento_id', ev).maybeSingle()).data, 'NO crea ni toca la caja del evento')
+
+// Administrador de la noche asignado: no ve ni carga
+const rolNoche = (await servicio.from('roles').select('id').eq('nombre', 'Administrador de la noche').single()).data.id
+const { c: noche, id: nocheId } = await entrar(`noche-adm-${sufijo}@salon.local`, 'Noche prueba')
+await servicio.from('miembros').insert({ usuario_id: nocheId, local_id: local, rol_id: rolNoche })
+await admin.from('evento_asignaciones').insert({ evento_id: ev, usuario_id: nocheId, local_id: local })
+ok(((await noche.from('evento_administracion').select('id').eq('evento_id', ev)).data ?? []).length === 0, 'administrador de la noche: NO ve la administración')
+ok(!!(await noche.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 5, forma_pago: 'efectivo' })).error, 'administrador de la noche: NO puede cargar')
+ok(!!(await noche.rpc('mandar_a_papelera', { p_tipo: 'administracion', p_id: r1.data.id })).error, 'administrador de la noche: NO puede borrar')
+
+// Papelera
+const cuantos = async () => ((await admin.from('evento_administracion').select('id').eq('evento_id', ev)).data ?? []).length
+const p1 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'administracion', p_id: r1.data.id })).data
+ok((await cuantos()) === 1, 'borrar un movimiento lo manda a la papelera')
+ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p1 })).error && (await cuantos()) === 2, 'restaurarlo lo vuelve a poner')
+const p2 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'evento', p_id: ev })).data
+ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p2 })).error && (await cuantos()) === 2, 'borrar y restaurar el evento conserva la administración')
+await admin.rpc('mandar_a_papelera', { p_tipo: 'evento', p_id: ev })

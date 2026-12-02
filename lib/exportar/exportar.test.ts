@@ -88,6 +88,7 @@ const detalle: DetalleEvento = {
   gastos: [],
   cajeros: [],
   retirosCajeros: [],
+  administracion: [],
 }
 
 describe('Resumen de evento', () => {

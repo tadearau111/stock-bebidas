@@ -31,6 +31,7 @@ const SUJETOS: Record<string, string> = {
   evento_gastos: 'gasto de la noche',
   evento_cajeros: 'cajero del evento',
   cajero_retiros: 'retiro de dinero a un cajero',
+  evento_administracion: 'movimiento de administración',
   movimientos: 'movimiento del depósito',
   eventos: 'evento',
   barras: 'barra',
@@ -48,7 +49,7 @@ const SUJETOS: Record<string, string> = {
 export const AREAS: Record<string, string[]> = {
   'Depósito y artículos': ['articulos', 'movimientos', 'tragos', 'proveedores'],
   Eventos: ['eventos', 'barras', 'barra_articulos', 'reposiciones', 'retiros', 'bebida_abierta', 'evento_asignaciones'],
-  Caja: ['evento_caja', 'evento_gastos', 'evento_cajeros', 'cajero_retiros', 'caja_fuerte_movimientos'],
+  Caja: ['evento_caja', 'evento_gastos', 'evento_cajeros', 'cajero_retiros', 'evento_administracion', 'caja_fuerte_movimientos'],
   Info: ['notas_info'],
   'Usuarios y permisos': ['perfiles', 'miembros', 'roles', 'rol_permisos'],
 }
@@ -106,13 +107,17 @@ const CAMPOS: Record<string, string> = {
   persona: 'A quién',
   horas: 'Horas',
   cajero_id: 'Cajero',
+  concepto: 'Concepto',
+  forma_pago: 'Forma de pago',
+  mayorista_automatico: 'Mayorista automático',
 }
 
 // Columnas técnicas que no aportan nada a quien lee
 const OCULTAS = new Set(['id', 'local_id', 'creado_por', 'barra_id', 'barra_articulo_id', 'es_sistema', 'actualizado_por'])
 
 const VALORES: Record<string, Record<string, string>> = {
-  tipo: { ingreso: 'Ingreso', ajuste: 'Ajuste', personal: 'Personal', cortesia: 'Cortesía', detalle: 'Detallada', total: 'Total directo', retiro: 'Retiro', pago: 'Pago de tareas' },
+  tipo: { ingreso: 'Ingreso', ajuste: 'Ajuste', personal: 'Personal', cortesia: 'Cortesía', detalle: 'Detallada', total: 'Total directo', retiro: 'Retiro', pago: 'Pago de tareas', egreso: 'Egreso' },
+  forma_pago: { efectivo: 'Efectivo', transferencia: 'Transferencia' },
   unidad: { unidad: 'Unidad', bolsa: 'Bolsa' },
   tipo_barra: { propia: 'Barra propia', concesionada: 'Barra concesionada' },
   cuartos: { '1': '¼', '2': '½', '3': '¾', '4': 'Entera' },

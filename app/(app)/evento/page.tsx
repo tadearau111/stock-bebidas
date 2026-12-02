@@ -8,6 +8,7 @@ import { FormEvento } from '@/components/eventos/FormEvento'
 import { TIPOS_BARRA } from '@/lib/calculos/evento'
 import { PestanaBarra } from '@/components/eventos/PestanaBarra'
 import { PestanaBebidaAbierta } from '@/components/eventos/PestanaBebidaAbierta'
+import { PestanaAdministracion } from '@/components/eventos/PestanaAdministracion'
 import { PestanaCaja } from '@/components/eventos/PestanaCaja'
 import { PestanaCajeros } from '@/components/eventos/PestanaCajeros'
 import { PestanaCostos } from '@/components/eventos/PestanaCostos'
@@ -65,7 +66,13 @@ function Evento() {
   const verCostos = puede('eventos.gestionar')
   const verResumen = puede('eventos.resumen')
   const verCaja = puede('eventos.caja')
-  const fijas = [...(verResumen ? ['abierta', 'resumen'] : []), ...(verCostos ? ['costos'] : []), ...(verCaja ? ['cajeros', 'caja'] : [])]
+  const verAdministracion = puede('eventos.administracion')
+  const fijas = [
+    ...(verResumen ? ['abierta', 'resumen'] : []),
+    ...(verCostos ? ['costos'] : []),
+    ...(verCaja ? ['cajeros', 'caja'] : []),
+    ...(verAdministracion ? ['administracion'] : []),
+  ]
   const actual = barraActiva ? barraActiva.id : fijas.includes(pestana) ? pestana : (barras[0]?.id ?? fijas[0] ?? '')
   const barraMostrada = barras.find((b) => b.id === actual)
 
@@ -105,7 +112,14 @@ function Evento() {
     }
   }
 
-  const nombres: Record<string, string> = { abierta: 'Bebida abierta', resumen: 'Resumen', costos: 'Costos', cajeros: 'Cajeros', caja: 'Caja' }
+  const nombres: Record<string, string> = {
+    abierta: 'Bebida abierta',
+    resumen: 'Resumen',
+    costos: 'Costos',
+    cajeros: 'Cajeros',
+    caja: 'Caja',
+    administracion: 'Administración',
+  }
   const pestanas = [...barras.map((b) => ({ id: b.id, nombre: b.nombre })), { id: '+barra', nombre: '' }, ...fijas.map((id) => ({ id, nombre: nombres[id] }))]
 
   return (
@@ -191,6 +205,8 @@ function Evento() {
         <PestanaCostos detalle={detalle} />
       ) : actual === 'cajeros' ? (
         <PestanaCajeros detalle={detalle} />
+      ) : actual === 'administracion' ? (
+        <PestanaAdministracion detalle={detalle} />
       ) : actual === 'caja' ? (
         <PestanaCaja key={detalle.caja?.actualizado_en ?? 'nueva'} detalle={detalle} />
       ) : (

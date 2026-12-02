@@ -18,6 +18,7 @@ export type TablaEvento =
   | 'evento_gastos'
   | 'evento_cajeros'
   | 'cajero_retiros'
+  | 'evento_administracion'
 
 export type Fila = Record<string, unknown>
 
@@ -43,7 +44,7 @@ export interface Pendiente {
 // ------------------------------------------------------------------ Armar operaciones
 
 /** Tablas con hora: si no se indica, se anota la hora en que se cargó (no la de cuando se sincroniza). */
-const CON_HORA = new Set<TablaEvento>(['reposiciones', 'retiros', 'bebida_abierta', 'evento_gastos', 'cajero_retiros'])
+const CON_HORA = new Set<TablaEvento>(['reposiciones', 'retiros', 'bebida_abierta', 'evento_gastos', 'cajero_retiros', 'evento_administracion'])
 
 const nuevoId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto

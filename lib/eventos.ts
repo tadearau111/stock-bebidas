@@ -61,7 +61,7 @@ export function opcionesEvento(id: string) {
     enabled: !!id,
     queryFn: async (): Promise<DetalleEvento | null> => {
       const sb = supabase()
-      const [ev, barras, lineas, retiros, abierta, caja, gastos, cajeros, retirosCajeros] = await Promise.all([
+      const [ev, barras, lineas, retiros, abierta, caja, gastos, cajeros, retirosCajeros, administracion] = await Promise.all([
         sb.from('eventos').select('*').eq('id', id).maybeSingle(),
         sb.from('barras').select('*').eq('evento_id', id).order('orden').order('creado_en'),
         sb
@@ -84,6 +84,7 @@ export function opcionesEvento(id: string) {
         sb.from('evento_gastos').select('*, autor:perfiles(nombre)').eq('evento_id', id).order('hora'),
         sb.from('evento_cajeros').select('*').eq('evento_id', id).order('orden').order('creado_en'),
         sb.from('cajero_retiros').select('*, autor:perfiles(nombre)').eq('evento_id', id).order('hora'),
+        sb.from('evento_administracion').select('*, autor:perfiles(nombre)').eq('evento_id', id).order('hora'),
       ])
       const evento = lanzar(ev)
       if (!evento) return null
@@ -105,6 +106,7 @@ export function opcionesEvento(id: string) {
           cierre_lotes: c.cierre_lotes == null ? null : Number(c.cierre_lotes),
         })),
         retirosCajeros: (lanzar(retirosCajeros) as DetalleEvento['retirosCajeros']).map((r) => ({ ...r, monto: Number(r.monto) })),
+        administracion: (lanzar(administracion) as DetalleEvento['administracion']).map((a) => ({ ...a, monto: Number(a.monto) })),
       }
     },
   }
