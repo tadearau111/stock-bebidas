@@ -19,7 +19,7 @@ import {
 import { cajaCargada, calcularCaja } from '../calculos/caja'
 import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
-import { FORMAS_PAGO, NOMBRE_FORMA, type ItemAdministracion, type ResumenAdministracion } from '../calculos/administracion'
+import { NOMBRE_FORMA, type ItemAdministracion, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
 
@@ -609,12 +609,13 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
     { titulo: 'Cantidad', tipo: 'numero' },
     { titulo: 'Precio', tipo: 'pesos' },
     { titulo: 'Total', tipo: 'pesos' },
-    { titulo: 'Forma de pago' },
     { titulo: 'Detalle' },
   ]
-  const fila = (i: ItemAdministracion): Celda[] => [i.concepto, Number(i.cantidad), Number(i.precio), Number(i.monto), NOMBRE_FORMA[i.forma_pago], i.detalle ?? '']
+  // La forma de pago solo aparece si se aclaró en esa fila
+  const aclaracion = (i: ItemAdministracion) => [i.forma_pago ? NOMBRE_FORMA[i.forma_pago] : '', i.detalle ?? ''].filter(Boolean).join(' · ')
+  const fila = (i: ItemAdministracion): Celda[] => [i.concepto, Number(i.cantidad), Number(i.precio), Number(i.monto), aclaracion(i)]
   const linea = (i: ItemAdministracion) =>
-    `• ${i.concepto}${Number(i.cantidad) !== 1 ? ` (${cant(i.cantidad)} x ${$(Number(i.precio))})` : ''}: ${$(Number(i.monto))} · ${NOMBRE_FORMA[i.forma_pago]}`
+    `• ${i.concepto}${Number(i.cantidad) !== 1 ? ` (${cant(i.cantidad)} x ${$(Number(i.precio))})` : ''}: ${$(Number(i.monto))}${i.forma_pago ? ` · ${NOMBRE_FORMA[i.forma_pago]}` : ''}`
   return {
     titulo: `Administración · ${evento.nombre}`,
     subtitulo: `Ventas y costos reales · ${fechaEvento(evento.fecha)}`,
@@ -624,13 +625,16 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       ['Resultado', $(r.resultado)],
     ],
     secciones: [
-      { titulo: 'Ventas reales', columnas, filas: r.ventas.map(fila), total: ['TOTAL VENTAS', null, null, r.totalVentas, null, null], nota: r.ventas.length ? undefined : 'Sin ventas cargadas.' },
-      { titulo: 'Costos reales', columnas, filas: r.costos.map(fila), total: ['TOTAL COSTOS', null, null, r.totalCostos, null, null], nota: r.costos.length ? undefined : 'Sin costos cargados.' },
+      { titulo: 'Ventas reales', columnas, filas: r.ventas.map(fila), total: ['TOTAL VENTAS', null, null, r.totalVentas, null], nota: r.ventas.length ? undefined : 'Sin ventas cargadas.' },
+      { titulo: 'Costos reales', columnas, filas: r.costos.map(fila), total: ['TOTAL COSTOS', null, null, r.totalCostos, null], nota: r.costos.length ? undefined : 'Sin costos cargados.' },
       {
-        titulo: 'Por forma de pago',
-        columnas: [{ titulo: 'Forma de pago' }, { titulo: 'Ventas', tipo: 'pesos' }, { titulo: 'Costos', tipo: 'pesos' }, { titulo: 'Neto', tipo: 'pesos' }],
-        filas: FORMAS_PAGO.map((f) => [NOMBRE_FORMA[f], r.porForma[f].ventas, r.porForma[f].costos, Math.round((r.porForma[f].ventas - r.porForma[f].costos) * 100) / 100]),
-        total: ['RESULTADO', r.totalVentas, r.totalCostos, r.resultado],
+        titulo: 'Resultado',
+        columnas: [{ titulo: 'Concepto' }, { titulo: 'Monto', tipo: 'pesos' }],
+        filas: [
+          ['Total ventas', r.totalVentas],
+          ['Total costos', r.totalCostos],
+        ],
+        total: ['RESULTADO', r.resultado],
       },
     ],
     textoWhatsApp: [

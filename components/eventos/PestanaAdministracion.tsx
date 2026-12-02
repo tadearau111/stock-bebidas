@@ -63,37 +63,20 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
       <Planilla titulo="Ventas reales" items={r.ventas} total={r.totalVentas} textoTotal="TOTAL VENTAS" agregar={() => setEdicion({ tipo: 'ingreso' })} editar={(item) => setEdicion({ tipo: item.tipo, item })} />
       <Planilla titulo="Costos reales" items={r.costos} total={r.totalCostos} textoTotal="TOTAL COSTOS" agregar={() => setEdicion({ tipo: 'egreso' })} editar={(item) => setEdicion({ tipo: item.tipo, item })} />
 
-      {/* Resultado y forma de pago */}
-      <Tarjeta className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-borde text-left text-xs uppercase tracking-wide text-suave">
-            <tr>
-              <th className="px-4 py-2.5">Forma de pago</th>
-              <th className="px-4 py-2.5 text-right">Ventas</th>
-              <th className="px-4 py-2.5 text-right">Costos</th>
-              <th className="px-4 py-2.5 text-right">Neto</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-borde">
-            {FORMAS_PAGO.map((f) => {
-              const neto = Math.round((r.porForma[f].ventas - r.porForma[f].costos) * 100) / 100
-              return (
-                <tr key={f}>
-                  <td className="px-4 py-2.5 font-medium">{NOMBRE_FORMA[f]}</td>
-                  <td className="tabular px-4 py-2.5 text-right">{formatoPesos(r.porForma[f].ventas)}</td>
-                  <td className="tabular px-4 py-2.5 text-right">{formatoPesos(r.porForma[f].costos)}</td>
-                  <td className={cx('tabular px-4 py-2.5 text-right', neto < 0 && 'text-alerta')}>{formatoPesos(neto)}</td>
-                </tr>
-              )
-            })}
-            <tr className="font-semibold">
-              <td className="px-4 py-3">RESULTADO</td>
-              <td className="tabular px-4 py-3 text-right">{formatoPesos(r.totalVentas)}</td>
-              <td className="tabular px-4 py-3 text-right">{formatoPesos(r.totalCostos)}</td>
-              <td className={cx('tabular px-4 py-3 text-right text-base', r.resultado < 0 ? 'text-alerta' : 'texto-plata')}>{formatoPesos(r.resultado)}</td>
-            </tr>
-          </tbody>
-        </table>
+      {/* Resultado */}
+      <Tarjeta className="divide-y divide-borde">
+        <div className="flex justify-between px-4 py-2.5 text-sm">
+          <span className="text-suave">Total ventas</span>
+          <span className="tabular">{formatoPesos(r.totalVentas)}</span>
+        </div>
+        <div className="flex justify-between px-4 py-2.5 text-sm">
+          <span className="text-suave">Total costos</span>
+          <span className="tabular">− {formatoPesos(r.totalCostos)}</span>
+        </div>
+        <div className="flex justify-between px-4 py-3 font-semibold">
+          <span>RESULTADO</span>
+          <span className={cx('tabular text-lg', r.resultado < 0 ? 'text-alerta' : 'texto-plata')}>{formatoPesos(r.resultado)}</span>
+        </div>
       </Tarjeta>
 
       <Ventana
@@ -144,20 +127,19 @@ function Planilla({
         </Boton>
       </div>
       <Tarjeta className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-sm">
+        <table className="w-full min-w-[30rem] text-sm">
           <thead className="border-b border-borde text-left text-xs uppercase tracking-wide text-suave">
             <tr>
               <th className="px-4 py-2.5">Concepto</th>
               <th className="px-3 py-2.5 text-right">Cantidad</th>
               <th className="px-3 py-2.5 text-right">Precio</th>
-              <th className="px-3 py-2.5 text-right">Total</th>
-              <th className="px-4 py-2.5">Pago</th>
+              <th className="px-4 py-2.5 text-right">Total</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borde">
             {items.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-4 text-suave">
+                <td colSpan={4} className="px-4 py-4 text-suave">
                   Todavía no hay filas. Tocá “+ {titulo.startsWith('Ventas') ? 'Venta' : 'Costo'}”.
                 </td>
               </tr>
@@ -166,20 +148,20 @@ function Planilla({
               <tr key={i.id} onClick={() => editar(i)} className="cursor-pointer hover:bg-realce">
                 <td className="px-4 py-2.5">
                   <span className="font-medium">{i.concepto}</span>
-                  {i.detalle && <span className="block text-xs text-suave">{i.detalle}</span>}
+                  {(i.forma_pago || i.detalle) && (
+                    <span className="block text-xs text-suave">{[i.forma_pago ? NOMBRE_FORMA[i.forma_pago] : '', i.detalle ?? ''].filter(Boolean).join(' · ')}</span>
+                  )}
                 </td>
                 <td className="tabular px-3 py-2.5 text-right">{cantidadTexto(i.cantidad)}</td>
                 <td className="tabular px-3 py-2.5 text-right">{formatoPesos(i.precio)}</td>
-                <td className="tabular px-3 py-2.5 text-right font-semibold">{formatoPesos(i.monto)}</td>
-                <td className="px-4 py-2.5 text-suave">{NOMBRE_FORMA[i.forma_pago]}</td>
+                <td className="tabular px-4 py-2.5 text-right font-semibold">{formatoPesos(i.monto)}</td>
               </tr>
             ))}
             <tr className="font-semibold">
               <td className="px-4 py-3" colSpan={3}>
                 {textoTotal}
               </td>
-              <td className="tabular px-3 py-3 text-right">{formatoPesos(total)}</td>
-              <td />
+              <td className="tabular px-4 py-3 text-right">{formatoPesos(total)}</td>
             </tr>
           </tbody>
         </table>
@@ -196,7 +178,8 @@ function FormFila({ eventoId, tipo, item, alTerminar }: { eventoId: string; tipo
   const [concepto, setConcepto] = useState(item?.concepto ?? '')
   const [cantidad, setCantidad] = useState(item ? cantidadTexto(item.cantidad) : '1')
   const [precio, setPrecio] = useState(item ? String(item.precio).replace('.', ',') : '')
-  const [forma, setForma] = useState<FormaPago>(item?.forma_pago ?? 'efectivo')
+  // Opcional: por defecto queda sin aclarar (solo el total)
+  const [forma, setForma] = useState<FormaPago | null>(item?.forma_pago ?? null)
   const [detalle, setDetalle] = useState(item?.detalle ?? '')
   const [error, setError] = useState('')
   // Mismo criterio que los precios: "0,04" o "0.04" = 4% · "1.000" = mil
@@ -247,14 +230,15 @@ function FormFila({ eventoId, tipo, item, alTerminar }: { eventoId: string; tipo
         Total: <b className="tabular">{vista == null ? '—' : formatoPesos(vista)}</b>
       </p>
       <div>
-        <p className="mb-1 text-sm font-medium">Forma de pago</p>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-realce p-1 text-sm">
-          {FORMAS_PAGO.map((f) => (
-            <button key={f} type="button" onClick={() => setForma(f)} className={cx('rounded-md py-2', forma === f ? 'plata font-semibold' : 'text-suave')}>
-              {NOMBRE_FORMA[f]}
+        <p className="mb-1 text-sm font-medium">Forma de pago (opcional)</p>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-realce p-1 text-sm sm:grid-cols-4">
+          {[null, ...FORMAS_PAGO].map((f) => (
+            <button key={f ?? 'ninguna'} type="button" onClick={() => setForma(f)} className={cx('rounded-md py-2', forma === f ? 'plata font-semibold' : 'text-suave')}>
+              {f ? NOMBRE_FORMA[f] : 'Sin aclarar'}
             </button>
           ))}
         </div>
+        <p className="mt-1 text-xs text-suave">Si no la aclarás, la fila queda solo con el total.</p>
       </div>
       <Campo etiqueta="Detalle (opcional)" value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="Ej: 2 guardias, empresa X" />
       <p className="text-xs text-suave">Es solo para esta planilla: no se descuenta ni se suma en ninguna otra parte.</p>
@@ -283,7 +267,7 @@ interface FilaOtroEvento {
   concepto: string
   cantidad: number
   precio: number
-  forma_pago: FormaPago
+  forma_pago: FormaPago | null
   detalle: string | null
   hora: string
   evento: { nombre: string; fecha: string } | null

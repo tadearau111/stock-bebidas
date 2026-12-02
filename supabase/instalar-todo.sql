@@ -3300,3 +3300,16 @@ create trigger calcular_total before insert or update on public.evento_administr
 
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon;
+
+-- ===== supabase/migrations/20261207000001_administracion_sin_forma_pago.sql =====
+-- =====================================================================
+-- Administración: sin forma de pago (queda solo el TOTAL)
+--
+-- La forma de pago deja de pedirse. Lo ya cargado se conserva guardado
+-- (oculto); las filas nuevas quedan sin forma de pago.
+-- =====================================================================
+
+alter table public.evento_administracion alter column forma_pago drop not null;
+
+revoke all on all tables in schema public from anon;
+revoke execute on all functions in schema public from anon;
