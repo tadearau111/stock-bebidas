@@ -1,56 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { resumirAdministracion, type ItemAdministracion } from './administracion'
-import { CAJA_VACIA } from './caja'
+import { resumirAdministracion, totalFila, type ItemAdministracion } from './administracion'
 
-const item = (id: string, tipo: 'ingreso' | 'egreso', concepto: string, monto: number, forma_pago: 'efectivo' | 'transferencia'): ItemAdministracion => ({
-  id,
+let h = 0
+const fila = (tipo: 'ingreso' | 'egreso', concepto: string, cantidad: number, precio: number, forma_pago: ItemAdministracion['forma_pago']): ItemAdministracion => ({
+  id: concepto,
   tipo,
   concepto,
   detalle: null,
-  monto,
+  cantidad,
+  precio,
+  monto: totalFila(cantidad, precio),
   forma_pago,
-  hora: `2026-11-20T0${id.length}:00:00Z`,
+  hora: `2026-11-20T00:00:${String(++h).padStart(2, '0')}Z`,
 })
 
-describe('Administración del evento', () => {
-  const r = resumirAdministracion({
-    caja: { ...CAJA_VACIA, efectivo_real: 400_000, cierre_lotes: 600_000, boleteria_efectivo: 50_000, boleteria_lotes: 0 },
-    totalGastos: 8_500,
-    bebidaCobrada: 169_500,
-    precioBebida: 'precio costo',
-    items: [
-      item('a', 'egreso', 'Alquiler', 300_000, 'transferencia'),
-      item('bb', 'egreso', 'Seguridad', 120_000, 'efectivo'),
-      item('ccc', 'ingreso', 'Seña', 200_000, 'transferencia'),
-    ],
+describe('Administración del evento (planilla a mano)', () => {
+  // Como la planilla "Nico de Tracy"
+  const r = resumirAdministracion([
+    fila('ingreso', 'Alquiler', 1, 350_000, 'transferencia'),
+    fila('ingreso', 'Barras', 1, 626_000, 'efectivo'),
+    fila('ingreso', 'Barras posnet', 1, 1_320_000, 'posnet'),
+    fila('egreso', 'Empleados', 1, 346_000, 'efectivo'),
+    fila('egreso', 'Técnica', 1, 350_000, 'transferencia'),
+    fila('egreso', 'Encargada', 1, 100_000, 'efectivo'),
+    fila('egreso', 'Seguridad', 2, 57_000, 'efectivo'),
+    fila('egreso', 'Costo posnet', 0.04, 1_320_000, 'posnet'),
+  ])
+  it('cada fila es cantidad x precio (también porcentajes)', () => {
+    expect(r.costos.find((c) => c.concepto === 'Seguridad')?.monto).toBe(114_000)
+    expect(r.costos.find((c) => c.concepto === 'Costo posnet')?.monto).toBe(52_800)
   })
-  it('trae solos los ingresos de la Caja (sin los que están en 0)', () => {
-    expect(r.ingresos.filter((f) => f.origen === 'auto').map((f) => [f.concepto, f.monto, f.forma])).toEqual([
-      ['Barras · efectivo', 400_000, 'efectivo'],
-      ['Barras · tarjetas (cierre de lotes)', 600_000, 'tarjeta'],
-      ['Boletería · efectivo', 50_000, 'efectivo'],
-      ['Bebida consumida (se cobra a quien alquiló, a precio costo)', 169_500, null],
-    ])
+  it('totales y resultado como en la planilla', () => {
+    expect(r.totalVentas).toBe(2_296_000)
+    expect(r.totalCostos).toBe(962_800)
+    expect(r.resultado).toBe(1_333_200)
   })
-  it('egresos: gastos de la noche y los cargados a mano (la bebida es un ingreso)', () => {
-    expect(r.egresos.map((f) => [f.concepto, f.monto])).toEqual([
-      ['Gastos de la noche (Caja)', 8_500],
-      ['Alquiler', 300_000],
-      ['Seguridad', 120_000],
-    ])
+  it('por forma de pago', () => {
+    expect(r.porForma.efectivo).toEqual({ ventas: 626_000, costos: 560_000 })
+    expect(r.porForma.posnet).toEqual({ ventas: 1_320_000, costos: 52_800 })
+    expect(r.porForma.transferencia).toEqual({ ventas: 350_000, costos: 350_000 })
   })
-  it('resultado = ingresos − egresos', () => {
-    expect(r.totalIngresos).toBe(1_250_000 + 169_500)
-    expect(r.totalEgresos).toBe(428_500)
-    expect(r.resultado).toBe(1_419_500 - 428_500)
-  })
-  it('totales por forma de pago', () => {
-    expect(r.porForma.efectivo).toEqual({ ingresos: 450_000, egresos: 128_500 })
-    expect(r.porForma.tarjeta).toEqual({ ingresos: 600_000, egresos: 0 })
-    expect(r.porForma.transferencia).toEqual({ ingresos: 200_000, egresos: 300_000 })
+  it('resultado negativo (como Detroit)', () => {
+    const d = resumirAdministracion([fila('ingreso', 'Ventas', 1, 2_684_000, 'efectivo'), fila('egreso', 'Gastos', 1, 4_848_227, 'efectivo')])
+    expect(d.resultado).toBe(-2_164_227)
   })
   it('sin nada cargado da todo en 0', () => {
-    const v = resumirAdministracion({ caja: CAJA_VACIA, totalGastos: 0, bebidaCobrada: null, items: [] })
-    expect([v.ingresos.length, v.egresos.length, v.resultado]).toEqual([0, 0, 0])
+    const v = resumirAdministracion([])
+    expect([v.ventas.length, v.costos.length, v.resultado]).toEqual([0, 0, 0])
   })
 })

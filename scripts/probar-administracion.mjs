@@ -21,11 +21,15 @@ const cajaFuerte = async () => JSON.stringify((await admin.rpc('caja_fuerte_even
 const antes = await cajaFuerte()
 
 const ev = (await admin.from('eventos').insert({ local_id: local, nombre: 'Prueba administración ' + sufijo, fecha: '2026-11-20', personas: 10 }).select('id').single()).data.id
-const r1 = await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'Alquiler', monto: 300000, forma_pago: 'transferencia' }).select('*').single()
-ok(!r1.error && r1.data.local_id === local, 'admin: carga un egreso (toma el local del evento)')
-ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 5, forma_pago: 'cheque' })).error, 'solo efectivo o transferencia')
-ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 0, forma_pago: 'efectivo' })).error, 'no se puede cargar $ 0')
-await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'ingreso', concepto: 'Seña', monto: 200000, forma_pago: 'efectivo' })
+const r1 = await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'Seguridad', cantidad: 2, precio: 57000, forma_pago: 'efectivo' }).select('*').single()
+ok(!r1.error && r1.data.local_id === local, 'admin: carga un costo (toma el local del evento)')
+ok(Number(r1.data?.monto) === 114000, 'total = cantidad x precio (2 x 57.000 = 114.000)')
+const r0 = (await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'Costo posnet', cantidad: 0.04, precio: 1544000, forma_pago: 'posnet', monto: 1 }).select('monto').single()).data
+ok(Number(r0?.monto) === 61760, 'porcentaje: 0,04 x 1.544.000 = 61.760 (aunque se mande otro total)')
+await admin.from('evento_administracion').delete().eq('evento_id', ev).eq('concepto', 'Costo posnet')
+ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', precio: 5, forma_pago: 'cheque' })).error, 'solo efectivo, posnet o transferencia')
+ok(!!(await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', precio: 0, forma_pago: 'efectivo' })).error, 'no se puede cargar $ 0')
+await admin.from('evento_administracion').insert({ evento_id: ev, tipo: 'ingreso', concepto: 'Alquiler', precio: 350000, forma_pago: 'transferencia' })
 ok((await cajaFuerte()) === antes, 'NO toca la caja fuerte')
 ok(!(await admin.from('evento_caja').select('evento_id').eq('evento_id', ev).maybeSingle()).data, 'NO crea ni toca la caja del evento')
 
@@ -35,7 +39,7 @@ const { c: noche, id: nocheId } = await entrar(`noche-adm-${sufijo}@salon.local`
 await servicio.from('miembros').insert({ usuario_id: nocheId, local_id: local, rol_id: rolNoche })
 await admin.from('evento_asignaciones').insert({ evento_id: ev, usuario_id: nocheId, local_id: local })
 ok(((await noche.from('evento_administracion').select('id').eq('evento_id', ev)).data ?? []).length === 0, 'administrador de la noche: NO ve la administración')
-ok(!!(await noche.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', monto: 5, forma_pago: 'efectivo' })).error, 'administrador de la noche: NO puede cargar')
+ok(!!(await noche.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', precio: 5, forma_pago: 'efectivo' })).error, 'administrador de la noche: NO puede cargar')
 ok(!!(await noche.rpc('mandar_a_papelera', { p_tipo: 'administracion', p_id: r1.data.id })).error, 'administrador de la noche: NO puede borrar')
 
 // Papelera

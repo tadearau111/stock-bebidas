@@ -106,7 +106,7 @@ export function opcionesEvento(id: string) {
           cierre_lotes: c.cierre_lotes == null ? null : Number(c.cierre_lotes),
         })),
         retirosCajeros: (lanzar(retirosCajeros) as DetalleEvento['retirosCajeros']).map((r) => ({ ...r, monto: Number(r.monto) })),
-        administracion: (lanzar(administracion) as DetalleEvento['administracion']).map((a) => ({ ...a, monto: Number(a.monto) })),
+        administracion: (lanzar(administracion) as DetalleEvento['administracion']).map((a) => ({ ...a, monto: Number(a.monto), cantidad: Number(a.cantidad), precio: Number(a.precio) })),
       }
     },
   }

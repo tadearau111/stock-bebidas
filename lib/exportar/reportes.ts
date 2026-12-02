@@ -19,7 +19,7 @@ import {
 import { cajaCargada, calcularCaja } from '../calculos/caja'
 import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
-import type { FilaAdministracion, ResumenAdministracion } from '../calculos/administracion'
+import { FORMAS_PAGO, NOMBRE_FORMA, type ItemAdministracion, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
 
@@ -601,73 +601,51 @@ export function reporteTareasMes(anio: number, mes: number, r: ResumenMesTareas,
 
 // ------------------------------------------------------------------ Administración del evento
 
-const NOMBRE_FORMA: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
-
-export function reporteAdministracion(
-  evento: { nombre: string; fecha: string },
-  r: ResumenAdministracion,
-  sinPrecio: string[] = [],
-  precioBebida = 'precio costo',
-): Reporte {
-  const fila = (f: FilaAdministracion): Celda[] => [
-    f.concepto + (f.origen === 'auto' ? ' (automático)' : ''),
-    f.detalle ?? '',
-    f.forma ? NOMBRE_FORMA[f.forma] : '—',
-    f.monto,
-  ]
-  const columnas: Columna[] = [{ titulo: 'Concepto' }, { titulo: 'Detalle' }, { titulo: 'Forma de pago' }, { titulo: 'Monto', tipo: 'pesos' }]
+export function reporteAdministracion(evento: { nombre: string; fecha: string }, r: ResumenAdministracion): Reporte {
   const $ = (v: number) => textoCelda(v, 'pesos')
+  const cant = (v: number) => Number(v).toLocaleString('es-AR', { maximumFractionDigits: 4 })
+  const columnas: Columna[] = [
+    { titulo: 'Concepto' },
+    { titulo: 'Cantidad', tipo: 'numero' },
+    { titulo: 'Precio', tipo: 'pesos' },
+    { titulo: 'Total', tipo: 'pesos' },
+    { titulo: 'Forma de pago' },
+    { titulo: 'Detalle' },
+  ]
+  const fila = (i: ItemAdministracion): Celda[] => [i.concepto, Number(i.cantidad), Number(i.precio), Number(i.monto), NOMBRE_FORMA[i.forma_pago], i.detalle ?? '']
+  const linea = (i: ItemAdministracion) =>
+    `• ${i.concepto}${Number(i.cantidad) !== 1 ? ` (${cant(i.cantidad)} x ${$(Number(i.precio))})` : ''}: ${$(Number(i.monto))} · ${NOMBRE_FORMA[i.forma_pago]}`
   return {
     titulo: `Administración · ${evento.nombre}`,
-    subtitulo: `Resumen de ingresos y egresos · ${fechaEvento(evento.fecha)}`,
+    subtitulo: `Ventas y costos reales · ${fechaEvento(evento.fecha)}`,
     datos: [
-      ['Total ingresos', $(r.totalIngresos)],
-      ['Total egresos', $(r.totalEgresos)],
-      ['Resultado del evento', $(r.resultado)],
+      ['Total ventas', $(r.totalVentas)],
+      ['Total costos', $(r.totalCostos)],
+      ['Resultado', $(r.resultado)],
     ],
     secciones: [
-      {
-        titulo: 'Ingresos',
-        columnas,
-        filas: r.ingresos.map(fila),
-        total: ['Total ingresos', null, null, r.totalIngresos],
-        nota:
-          (r.ingresos.length ? '' : 'Sin ingresos. ') +
-          `Bebida consumida = lo consumido x ${precioBebida} (se le cobra a quien alquiló).` +
-          (sinPrecio.length ? ` Sin ${precioBebida} (no se suman): ${sinPrecio.join(', ')}.` : ''),
-      },
-      {
-        titulo: 'Egresos',
-        columnas,
-        filas: r.egresos.map(fila),
-        total: ['Total egresos', null, null, r.totalEgresos],
-        nota: r.egresos.length ? undefined : 'Sin egresos.',
-      },
+      { titulo: 'Ventas reales', columnas, filas: r.ventas.map(fila), total: ['TOTAL VENTAS', null, null, r.totalVentas, null, null], nota: r.ventas.length ? undefined : 'Sin ventas cargadas.' },
+      { titulo: 'Costos reales', columnas, filas: r.costos.map(fila), total: ['TOTAL COSTOS', null, null, r.totalCostos, null, null], nota: r.costos.length ? undefined : 'Sin costos cargados.' },
       {
         titulo: 'Por forma de pago',
-        columnas: [{ titulo: 'Forma de pago' }, { titulo: 'Ingresos', tipo: 'pesos' }, { titulo: 'Egresos', tipo: 'pesos' }, { titulo: 'Neto', tipo: 'pesos' }],
-        filas: (['efectivo', 'tarjeta', 'transferencia'] as const).map((k) => [
-          NOMBRE_FORMA[k],
-          r.porForma[k].ingresos,
-          r.porForma[k].egresos,
-          Math.round((r.porForma[k].ingresos - r.porForma[k].egresos) * 100) / 100,
-        ]),
-        nota: 'La bebida consumida no tiene forma de pago cargada, así que no entra en esta tabla.',
+        columnas: [{ titulo: 'Forma de pago' }, { titulo: 'Ventas', tipo: 'pesos' }, { titulo: 'Costos', tipo: 'pesos' }, { titulo: 'Neto', tipo: 'pesos' }],
+        filas: FORMAS_PAGO.map((f) => [NOMBRE_FORMA[f], r.porForma[f].ventas, r.porForma[f].costos, Math.round((r.porForma[f].ventas - r.porForma[f].costos) * 100) / 100]),
+        total: ['RESULTADO', r.totalVentas, r.totalCostos, r.resultado],
       },
     ],
     textoWhatsApp: [
       `*Administración · ${evento.nombre}*`,
       fechaEvento(evento.fecha),
       '',
-      '*Ingresos*',
-      ...r.ingresos.map((f) => `• ${f.concepto}${f.detalle ? ` (${f.detalle})` : ''}: ${$(f.monto)}${f.forma ? ` · ${NOMBRE_FORMA[f.forma]}` : ''}`),
-      `*Total ingresos:* ${$(r.totalIngresos)}`,
+      '*VENTAS REALES*',
+      ...r.ventas.map(linea),
+      `*Total ventas:* ${$(r.totalVentas)}`,
       '',
-      '*Egresos*',
-      ...r.egresos.map((f) => `• ${f.concepto}${f.detalle ? ` (${f.detalle})` : ''}: ${$(f.monto)}${f.forma ? ` · ${NOMBRE_FORMA[f.forma]}` : ''}`),
-      `*Total egresos:* ${$(r.totalEgresos)}`,
+      '*COSTOS REALES*',
+      ...r.costos.map(linea),
+      `*Total costos:* ${$(r.totalCostos)}`,
       '',
-      `*RESULTADO DEL EVENTO: ${$(r.resultado)}*`,
+      `*RESULTADO: ${$(r.resultado)}*`,
     ].join('\n'),
     nombreArchivo: `administracion-${slug(evento.nombre)}-${evento.fecha}`,
   }
