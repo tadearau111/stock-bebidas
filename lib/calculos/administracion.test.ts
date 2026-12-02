@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resumirAdministracion, totalFila, type ItemAdministracion } from './administracion'
+import { repartir, resumirAdministracion, totalFila, type ItemAdministracion } from './administracion'
 
 let h = 0
 const fila = (tipo: 'ingreso' | 'egreso', concepto: string, cantidad: number, precio: number): ItemAdministracion => ({
@@ -41,5 +41,21 @@ describe('Administración del evento (planilla a mano)', () => {
   it('sin nada cargado da todo en 0', () => {
     const v = resumirAdministracion([])
     expect([v.ventas.length, v.costos.length, v.resultado]).toEqual([0, 0, 0])
+  })
+})
+
+describe('Reparto del resultado', () => {
+  it('a medias (50%)', () => {
+    expect(repartir(1_333_200, 50)).toEqual({ nuestro: 666_600, otro: 666_600, porcentajeOtro: 50 })
+  })
+  it('con pérdida (como Detroit): a cada parte le toca la mitad de la pérdida', () => {
+    const r = repartir(-2_164_227, 50)
+    expect(r.nuestro + r.otro).toBe(-2_164_227)
+    expect(r.nuestro).toBe(-1_082_113.5)
+  })
+  it('otro porcentaje (70 / 30) y las partes suman exacto el resultado', () => {
+    const r = repartir(1_000_001, 70)
+    expect(r.porcentajeOtro).toBe(30)
+    expect(Math.round((r.nuestro + r.otro) * 100) / 100).toBe(1_000_001)
   })
 })

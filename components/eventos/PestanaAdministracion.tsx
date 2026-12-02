@@ -8,11 +8,13 @@ import {
   CONCEPTOS,
   FORMAS_PAGO,
   NOMBRE_FORMA,
+  repartir,
   resumirAdministracion,
   totalFila,
   type FormaPago,
   type ItemAdministracion,
 } from '@/lib/calculos/administracion'
+import { ejecutar, useCambioEvento } from '@/lib/eventos'
 import { reporteAdministracion } from '@/lib/exportar/reportes'
 import { formatoFechaEvento, formatoPesos, leerPrecio, mensajeError } from '@/lib/formato'
 import { actualizar, aPapelera, insertar } from '@/lib/offline/cola'
@@ -50,7 +52,7 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
           <Boton variante="secundario" onClick={() => setCopiando(true)}>
             Copiar de otro evento
           </Boton>
-          <BotonesExportar compacto crear={() => reporteAdministracion(evento, r)} />
+          <BotonesExportar compacto crear={() => reporteAdministracion(evento, r, detalle.reparto)} />
         </div>
       </div>
 
@@ -77,6 +79,7 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
           <span>RESULTADO</span>
           <span className={cx('tabular text-lg', r.resultado < 0 ? 'text-alerta' : 'texto-plata')}>{formatoPesos(r.resultado)}</span>
         </div>
+        <RepartoResultado key={`${detalle.reparto?.porcentaje}-${detalle.reparto?.otra_parte}`} eventoId={evento.id} resultado={r.resultado} reparto={detalle.reparto ?? null} />
       </Tarjeta>
 
       <Ventana
@@ -256,6 +259,112 @@ function FormFila({ eventoId, tipo, item, alTerminar }: { eventoId: string; tipo
         </Boton>
       </div>
     </form>
+  )
+}
+
+// ------------------------------------------------------------------ Reparto del resultado (ej. 50%)
+
+const pctTexto = (v: number) => `${v.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`
+
+/** Último renglón: cuánto le corresponde a cada parte del resultado (opcional, cada evento con su arreglo). */
+function RepartoResultado({ eventoId, resultado, reparto }: { eventoId: string; resultado: number; reparto: { porcentaje: number; otra_parte: string | null } | null }) {
+  const localId = useLocalId()
+  const cambio = useCambioEvento(eventoId)
+  const [editando, setEditando] = useState(false)
+  const [porcentaje, setPorcentaje] = useState(reparto ? String(reparto.porcentaje).replace('.', ',') : '50')
+  const [otraParte, setOtraParte] = useState(reparto?.otra_parte ?? '')
+  const [error, setError] = useState('')
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    const p = Number(porcentaje.trim().replace(',', '.'))
+    if (!Number.isFinite(p) || p < 0 || p > 100) return setError('El porcentaje tiene que ser un número entre 0 y 100.')
+    try {
+      await cambio.mutateAsync((sb) =>
+        ejecutar(
+          sb
+            .from('evento_reparto')
+            .upsert({ evento_id: eventoId, local_id: localId, porcentaje: p, otra_parte: otraParte.trim() || null }, { onConflict: 'evento_id' })
+            .select('evento_id')
+            .single(),
+        ),
+      )
+      setEditando(false)
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  async function quitar() {
+    if (!confirm('¿Quitar el reparto de este evento? (No borra ninguna fila de la planilla.)')) return
+    try {
+      await cambio.mutateAsync((sb) => ejecutar(sb.from('evento_reparto').delete().eq('evento_id', eventoId)))
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  if (editando)
+    return (
+      <form onSubmit={guardar} className="space-y-3 px-4 py-3">
+        <p className="text-sm font-semibold">Reparto del resultado</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo etiqueta="Nos corresponde (%)" inputMode="decimal" value={porcentaje} onChange={(e) => setPorcentaje(e.target.value)} autoFocus ayuda="Ej: 50 si es a medias" />
+          <Campo etiqueta="Otra parte (opcional)" value={otraParte} onChange={(e) => setOtraParte(e.target.value)} placeholder="Ej: Detroit" />
+        </div>
+        {error && <Aviso>{error}</Aviso>}
+        <div className="flex gap-2">
+          <Boton variante="secundario" onClick={() => setEditando(false)}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" className="flex-1" cargando={cambio.isPending}>
+            Guardar reparto
+          </Boton>
+        </div>
+      </form>
+    )
+
+  if (!reparto)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+        <span className="text-suave">¿El evento es a medias o con otro arreglo? Dividí el resultado entre las partes.</span>
+        <Boton variante="secundario" onClick={() => setEditando(true)}>
+          Dividir el resultado
+        </Boton>
+        {error && <Aviso>{error}</Aviso>}
+      </div>
+    )
+
+  const { nuestro, otro, porcentajeOtro } = repartir(resultado, reparto.porcentaje)
+  const nombre = reparto.otra_parte?.trim() || 'Otra parte'
+  return (
+    <div className="space-y-1 px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-suave">Reparto del resultado</p>
+        <p className="text-xs">
+          <button type="button" onClick={() => setEditando(true)} className="text-marca-700 underline">
+            Cambiar
+          </button>{' '}
+          ·{' '}
+          <button type="button" onClick={quitar} className="text-suave underline">
+            Quitar
+          </button>
+        </p>
+      </div>
+      <div className="flex justify-between font-semibold">
+        <span>Nosotros ({pctTexto(reparto.porcentaje)})</span>
+        <span className={cx('tabular', nuestro < 0 && 'text-alerta')}>{formatoPesos(nuestro)}</span>
+      </div>
+      <div className="flex justify-between font-semibold">
+        <span>
+          {nombre} ({pctTexto(porcentajeOtro)})
+        </span>
+        <span className={cx('tabular', otro < 0 && 'text-alerta')}>{formatoPesos(otro)}</span>
+      </div>
+      {resultado < 0 && <p className="text-xs text-suave">El resultado es negativo: es la pérdida que le toca cubrir a cada parte.</p>}
+      {error && <Aviso>{error}</Aviso>}
+    </div>
   )
 }
 

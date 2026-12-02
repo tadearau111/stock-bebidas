@@ -19,7 +19,7 @@ import {
 import { cajaCargada, calcularCaja } from '../calculos/caja'
 import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
-import { NOMBRE_FORMA, type ItemAdministracion, type ResumenAdministracion } from '../calculos/administracion'
+import { NOMBRE_FORMA, repartir, type ItemAdministracion, type Reparto, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
 
@@ -601,7 +601,10 @@ export function reporteTareasMes(anio: number, mes: number, r: ResumenMesTareas,
 
 // ------------------------------------------------------------------ Administración del evento
 
-export function reporteAdministracion(evento: { nombre: string; fecha: string }, r: ResumenAdministracion): Reporte {
+export function reporteAdministracion(evento: { nombre: string; fecha: string }, r: ResumenAdministracion, reparto?: Reparto | null): Reporte {
+  const pct = (v: number) => `${v.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`
+  const partes = reparto ? repartir(r.resultado, reparto.porcentaje) : null
+  const otraParte = reparto?.otra_parte?.trim() || 'Otra parte'
   const $ = (v: number) => textoCelda(v, 'pesos')
   const cant = (v: number) => Number(v).toLocaleString('es-AR', { maximumFractionDigits: 4 })
   const columnas: Columna[] = [
@@ -623,6 +626,12 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       ['Total ventas', $(r.totalVentas)],
       ['Total costos', $(r.totalCostos)],
       ['Resultado', $(r.resultado)],
+      ...(reparto && partes
+        ? ([
+            [`Nosotros (${pct(reparto.porcentaje)})`, $(partes.nuestro)],
+            [`${otraParte} (${pct(partes.porcentajeOtro)})`, $(partes.otro)],
+          ] as [string, string][])
+        : []),
     ],
     secciones: [
       { titulo: 'Ventas reales', columnas, filas: r.ventas.map(fila), total: ['TOTAL VENTAS', null, null, r.totalVentas, null], nota: r.ventas.length ? undefined : 'Sin ventas cargadas.' },
@@ -633,8 +642,16 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
         filas: [
           ['Total ventas', r.totalVentas],
           ['Total costos', r.totalCostos],
+          ['RESULTADO', r.resultado],
+          ...(reparto && partes
+            ? ([
+                [`Nosotros (${pct(reparto.porcentaje)})`, partes.nuestro],
+                [`${otraParte} (${pct(partes.porcentajeOtro)})`, partes.otro],
+              ] as Celda[][])
+            : []),
         ],
-        total: ['RESULTADO', r.resultado],
+        resaltar: [r.resultado < 0 ? 2 : -1, partes && partes.nuestro < 0 ? 3 : -1, partes && partes.otro < 0 ? 4 : -1].filter((i) => i >= 0),
+        nota: reparto ? 'Reparto del resultado según el porcentaje acordado para este evento. Si es negativo, es la pérdida que le toca cubrir a cada parte.' : undefined,
       },
     ],
     textoWhatsApp: [
@@ -650,6 +667,7 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       `*Total costos:* ${$(r.totalCostos)}`,
       '',
       `*RESULTADO: ${$(r.resultado)}*`,
+      ...(reparto && partes ? ['', `Nosotros (${pct(reparto.porcentaje)}): ${$(partes.nuestro)}`, `${otraParte} (${pct(partes.porcentajeOtro)}): ${$(partes.otro)}`] : []),
     ].join('\n'),
     nombreArchivo: `administracion-${slug(evento.nombre)}-${evento.fecha}`,
   }

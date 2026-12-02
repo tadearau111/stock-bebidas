@@ -73,3 +73,20 @@ export const CONCEPTOS = {
     'Costo facturación',
   ],
 }
+
+// ------------------------------------------------------------------ Reparto del resultado
+
+export interface Reparto {
+  /** Lo que nos corresponde, en % (ej. 50) */
+  porcentaje: number
+  otra_parte: string | null
+}
+
+/**
+ * Divide el resultado: nuestra parte = resultado x porcentaje; la otra parte, el resto
+ * (así las dos suman exacto el resultado). Si el resultado es negativo, son las pérdidas a cubrir.
+ */
+export function repartir(resultado: number, porcentaje: number): { nuestro: number; otro: number; porcentajeOtro: number } {
+  const nuestro = centavos((resultado * porcentaje) / 100)
+  return { nuestro, otro: centavos(resultado - nuestro), porcentajeOtro: centavos(100 - porcentaje) }
+}

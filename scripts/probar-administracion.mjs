@@ -45,6 +45,13 @@ ok(((await noche.from('evento_administracion').select('id').eq('evento_id', ev))
 ok(!!(await noche.from('evento_administracion').insert({ evento_id: ev, tipo: 'egreso', concepto: 'X', precio: 5, forma_pago: 'efectivo' })).error, 'administrador de la noche: NO puede cargar')
 ok(!!(await noche.rpc('mandar_a_papelera', { p_tipo: 'administracion', p_id: r1.data.id })).error, 'administrador de la noche: NO puede borrar')
 
+// Reparto del resultado
+ok(!(await admin.from('evento_reparto').upsert({ evento_id: ev, porcentaje: 50, otra_parte: 'Detroit' }, { onConflict: 'evento_id' })).error, 'admin: guarda el reparto (50%)')
+ok(!!(await admin.from('evento_reparto').upsert({ evento_id: ev, porcentaje: 150 }, { onConflict: 'evento_id' })).error, 'el porcentaje no puede pasar de 100')
+ok(((await noche.from('evento_reparto').select('evento_id').eq('evento_id', ev)).data ?? []).length === 0, 'administrador de la noche: NO ve el reparto')
+ok((await cajaFuerte()) === antes, 'el reparto NO toca la caja fuerte')
+const repartoDe = async () => (await admin.from('evento_reparto').select('porcentaje, otra_parte').eq('evento_id', ev).maybeSingle()).data
+
 // Papelera
 const cuantos = async () => ((await admin.from('evento_administracion').select('id').eq('evento_id', ev)).data ?? []).length
 const p1 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'administracion', p_id: r1.data.id })).data
@@ -52,4 +59,5 @@ ok((await cuantos()) === 1, 'borrar un movimiento lo manda a la papelera')
 ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p1 })).error && (await cuantos()) === 2, 'restaurarlo lo vuelve a poner')
 const p2 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'evento', p_id: ev })).data
 ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p2 })).error && (await cuantos()) === 2, 'borrar y restaurar el evento conserva la administración')
+ok(Number((await repartoDe())?.porcentaje) === 50 && (await repartoDe())?.otra_parte === 'Detroit', 'y también conserva el reparto')
 await admin.rpc('mandar_a_papelera', { p_tipo: 'evento', p_id: ev })

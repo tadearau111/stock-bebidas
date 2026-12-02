@@ -1,4 +1,4 @@
-import type { ItemAdministracion } from './calculos/administracion'
+import type { ItemAdministracion, Reparto } from './calculos/administracion'
 import type { DatosCaja } from './calculos/caja'
 import type { TipoBarra } from './calculos/evento'
 import type { TipoMovimiento } from './calculos/stock'
@@ -205,6 +205,8 @@ export interface DetalleEvento {
   retirosCajeros: RetiroCajeroDB[]
   /** Ingresos y egresos cargados a mano en Administración (solo quien tiene permiso) */
   administracion: ItemAdministracion[]
+  /** Reparto del resultado (ej. 50%), si se cargó */
+  reparto?: Reparto | null
 }
 
 // ------------------------------------------------------------------ Info
