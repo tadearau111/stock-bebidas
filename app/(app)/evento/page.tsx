@@ -118,7 +118,7 @@ function Evento() {
     costos: 'Costos',
     cajeros: 'Cajeros',
     caja: 'Caja',
-    administracion: 'Administración',
+    administracion: 'Admin. final evento',
   }
   const pestanas = [...barras.map((b) => ({ id: b.id, nombre: b.nombre })), { id: '+barra', nombre: '' }, ...fijas.map((id) => ({ id, nombre: nombres[id] }))]
 

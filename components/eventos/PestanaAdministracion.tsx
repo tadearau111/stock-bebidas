@@ -42,7 +42,7 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Administración</h2>
+          <h2 className="text-xl font-semibold">Admin. final evento</h2>
           <p className="text-sm text-suave">
             Ventas y costos reales del evento, cargados a mano (lo que no figura en otras partes). <b>Es solo un resumen:</b> no toca la caja fuerte ni
             ninguna otra pestaña.
@@ -409,7 +409,7 @@ function CopiarDeOtroEvento({ eventoId, alTerminar }: { eventoId: string; alTerm
     const nombre = filas[0].evento?.nombre ?? 'otro evento'
     if (!confirm(`¿Copiar las ${filas.length} filas de "${nombre}" a este evento? Después podés corregir cada monto.`)) return
     try {
-      await carga.guardar(`Copiar la administración de ${nombre}`, [
+      await carga.guardar(`Copiar Admin. final evento de ${nombre}`, [
         insertar(
           'evento_administracion',
           filas.map((f, i) => ({
@@ -439,7 +439,7 @@ function CopiarDeOtroEvento({ eventoId, alTerminar }: { eventoId: string; alTerm
       <p className="text-sm text-suave">Elegí un evento: se copian sus filas (conceptos, cantidades, precios y forma de pago) y después corregís lo que cambie.</p>
       {error && <Aviso>{error}</Aviso>}
       {!data?.length ? (
-        <Aviso tipo="info">Todavía no hay otros eventos con Administración cargada.</Aviso>
+        <Aviso tipo="info">Todavía no hay otros eventos con Admin. final evento cargado.</Aviso>
       ) : (
         <ul className="divide-y divide-borde rounded-lg border border-borde">
           {data.map((filas) => (

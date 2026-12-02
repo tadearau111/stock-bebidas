@@ -31,7 +31,7 @@ const SUJETOS: Record<string, string> = {
   evento_gastos: 'gasto de la noche',
   evento_cajeros: 'cajero del evento',
   cajero_retiros: 'retiro de dinero a un cajero',
-  evento_administracion: 'movimiento de administración',
+  evento_administracion: 'fila de Admin. final evento',
   evento_reparto: 'reparto del resultado',
   movimientos: 'movimiento del depósito',
   eventos: 'evento',

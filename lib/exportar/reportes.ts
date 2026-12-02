@@ -620,7 +620,7 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
   const linea = (i: ItemAdministracion) =>
     `• ${i.concepto}${Number(i.cantidad) !== 1 ? ` (${cant(i.cantidad)} x ${$(Number(i.precio))})` : ''}: ${$(Number(i.monto))}${i.forma_pago ? ` · ${NOMBRE_FORMA[i.forma_pago]}` : ''}`
   return {
-    titulo: `Administración · ${evento.nombre}`,
+    titulo: `Admin. final evento · ${evento.nombre}`,
     subtitulo: `Ventas y costos reales · ${fechaEvento(evento.fecha)}`,
     datos: [
       ['Total ventas', $(r.totalVentas)],
@@ -655,7 +655,7 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       },
     ],
     textoWhatsApp: [
-      `*Administración · ${evento.nombre}*`,
+      `*Admin. final evento · ${evento.nombre}*`,
       fechaEvento(evento.fecha),
       '',
       '*VENTAS REALES*',
@@ -669,6 +669,6 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       `*RESULTADO: ${$(r.resultado)}*`,
       ...(reparto && partes ? ['', `Nosotros (${pct(reparto.porcentaje)}): ${$(partes.nuestro)}`, `${otraParte} (${pct(partes.porcentajeOtro)}): ${$(partes.otro)}`] : []),
     ].join('\n'),
-    nombreArchivo: `administracion-${slug(evento.nombre)}-${evento.fecha}`,
+    nombreArchivo: `admin-final-evento-${slug(evento.nombre)}-${evento.fecha}`,
   }
 }
