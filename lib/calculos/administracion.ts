@@ -4,7 +4,7 @@
 // Automático (lo que la app ya sabe):
 //   Ingresos: barras, boletería y guardarropas (efectivo y tarjetas, de la Caja)
 //   Egresos:  costo de la bebida consumida (a precio de costo) y gastos de la noche (efectivo)
-// A mano: otros ingresos y egresos (alquiler, seguridad, extras…) con forma de pago.
+// A mano: otros ingresos (alquiler del salón, señas…) y egresos (seguridad, extras…) con forma de pago.
 
 import type { DatosCaja } from './caja'
 
@@ -97,6 +97,6 @@ export function resumirAdministracion(datos: {
 
 /** Conceptos sugeridos al cargar (se puede escribir cualquier otro). */
 export const CONCEPTOS = {
-  egreso: ['Alquiler', 'Seguridad', 'Compra de bebida', 'Limpieza', 'Personal', 'DJ / sonido', 'Decoración', 'Otros gastos'],
+  egreso: ['Seguridad', 'Compra de bebida', 'Limpieza', 'Personal', 'DJ / sonido', 'Decoración', 'Otros gastos'],
   ingreso: ['Alquiler del salón', 'Seña', 'Cobro al cliente', 'Otros ingresos'],
 }

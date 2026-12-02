@@ -54,8 +54,8 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
         <div>
           <h2 className="text-xl font-semibold">Administración</h2>
           <p className="text-sm text-suave">
-            Resumen de ingresos y egresos del evento. Lo de la Caja y el costo de la bebida se suman solos; el resto (alquiler, seguridad, extras) se carga
-            acá. <b>Es solo un resumen:</b> no toca la caja fuerte ni ninguna otra parte.
+            Resumen de ingresos y egresos del evento. Lo de la Caja y el costo de la bebida se suman solos; el resto (alquiler del salón, seguridad,
+            extras) se carga acá. <b>Es solo un resumen:</b> no toca la caja fuerte ni ninguna otra parte.
           </p>
         </div>
         <BotonesExportar compacto crear={() => reporteAdministracion(evento, r, costos.sinPrecio)} />
@@ -221,7 +221,7 @@ function FormItem({ eventoId, tipo, item, alTerminar }: { eventoId: string; tipo
     e.preventDefault()
     setError('')
     const m = leerPrecio(monto)
-    if (!concepto.trim()) return setError(tipo === 'egreso' ? 'Anotá qué se pagó (ej: Alquiler, Seguridad).' : 'Anotá qué se cobró.')
+    if (!concepto.trim()) return setError(tipo === 'egreso' ? 'Anotá qué se pagó (ej: Seguridad).' : 'Anotá qué se cobró (ej: Alquiler del salón).')
     if (m == null || Number.isNaN(m) || m <= 0) return setError('Poné un monto mayor a 0.')
     const datos = { concepto: concepto.trim(), detalle: detalle.trim() || null, monto: m, forma_pago: forma }
     const texto = `${tipo === 'ingreso' ? 'Ingreso' : 'Egreso'}: ${datos.concepto} ${formatoPesos(m)}`
@@ -252,7 +252,7 @@ function FormItem({ eventoId, tipo, item, alTerminar }: { eventoId: string; tipo
         onChange={(e) => setConcepto(e.target.value)}
         list={listaId}
         autoComplete="off"
-        placeholder={tipo === 'egreso' ? 'Ej: Alquiler, Seguridad' : 'Ej: Alquiler del salón'}
+        placeholder={tipo === 'egreso' ? 'Ej: Seguridad, Limpieza' : 'Ej: Alquiler del salón'}
         autoFocus={!item}
       />
       <datalist id={listaId}>
