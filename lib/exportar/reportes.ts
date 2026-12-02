@@ -603,7 +603,12 @@ export function reporteTareasMes(anio: number, mes: number, r: ResumenMesTareas,
 
 const NOMBRE_FORMA: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
 
-export function reporteAdministracion(evento: { nombre: string; fecha: string }, r: ResumenAdministracion, sinPrecio: string[] = []): Reporte {
+export function reporteAdministracion(
+  evento: { nombre: string; fecha: string },
+  r: ResumenAdministracion,
+  sinPrecio: string[] = [],
+  precioBebida = 'precio costo',
+): Reporte {
   const fila = (f: FilaAdministracion): Celda[] => [
     f.concepto + (f.origen === 'auto' ? ' (automático)' : ''),
     f.detalle ?? '',
@@ -621,16 +626,22 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       ['Resultado del evento', $(r.resultado)],
     ],
     secciones: [
-      { titulo: 'Ingresos', columnas, filas: r.ingresos.map(fila), total: ['Total ingresos', null, null, r.totalIngresos], nota: r.ingresos.length ? undefined : 'Sin ingresos.' },
+      {
+        titulo: 'Ingresos',
+        columnas,
+        filas: r.ingresos.map(fila),
+        total: ['Total ingresos', null, null, r.totalIngresos],
+        nota:
+          (r.ingresos.length ? '' : 'Sin ingresos. ') +
+          `Bebida consumida = lo consumido x ${precioBebida} (se le cobra a quien alquiló).` +
+          (sinPrecio.length ? ` Sin ${precioBebida} (no se suman): ${sinPrecio.join(', ')}.` : ''),
+      },
       {
         titulo: 'Egresos',
         columnas,
         filas: r.egresos.map(fila),
         total: ['Total egresos', null, null, r.totalEgresos],
-        nota:
-          (r.egresos.length ? '' : 'Sin egresos. ') +
-          'Costo de la bebida = lo consumido x precio de costo.' +
-          (sinPrecio.length ? ` Sin precio de costo (no se suman): ${sinPrecio.join(', ')}.` : ''),
+        nota: r.egresos.length ? undefined : 'Sin egresos.',
       },
       {
         titulo: 'Por forma de pago',
@@ -641,7 +652,7 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
           r.porForma[k].egresos,
           Math.round((r.porForma[k].ingresos - r.porForma[k].egresos) * 100) / 100,
         ]),
-        nota: 'El costo de la bebida no tiene forma de pago (sale del depósito).',
+        nota: 'La bebida consumida no tiene forma de pago cargada, así que no entra en esta tabla.',
       },
     ],
     textoWhatsApp: [

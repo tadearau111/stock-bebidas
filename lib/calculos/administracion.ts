@@ -2,8 +2,9 @@
 // Es solo informativo: no toca la caja fuerte, la caja del evento ni el stock.
 //
 // Automático (lo que la app ya sabe):
-//   Ingresos: barras, boletería y guardarropas (efectivo y tarjetas, de la Caja)
-//   Egresos:  costo de la bebida consumida (a precio de costo) y gastos de la noche (efectivo)
+//   Ingresos: barras, boletería y guardarropas (efectivo y tarjetas, de la Caja) y la bebida
+//             consumida, que se le cobra a quien alquiló (a precio según el tipo de barra)
+//   Egresos:  gastos de la noche (efectivo)
 // A mano: otros ingresos (alquiler del salón, señas…) y egresos (seguridad, extras…) con forma de pago.
 
 import type { DatosCaja } from './caja'
@@ -48,8 +49,10 @@ const n = (v: number | null | undefined) => (v == null || Number.isNaN(Number(v)
 export function resumirAdministracion(datos: {
   caja: DatosCaja
   totalGastos: number
-  /** Costo de la bebida consumida a precio de costo (null si no se puede calcular) */
-  costoBebida: number | null
+  /** Bebida consumida que se le cobra a quien alquiló (null si no se puede calcular) */
+  bebidaCobrada: number | null
+  /** "precio costo" o "precio mayorista" (según el tipo de barra), para el texto */
+  precioBebida?: string
   items: ItemAdministracion[]
 }): ResumenAdministracion {
   const { caja: c } = datos
@@ -77,10 +80,10 @@ export function resumirAdministracion(datos: {
     ...auto('ingreso', 'Boletería · tarjetas', c.boleteria_lotes, 'tarjeta'),
     ...auto('ingreso', 'Guardarropas · efectivo', c.guardarropas_efectivo, 'efectivo'),
     ...auto('ingreso', 'Guardarropas · tarjetas', c.guardarropas_lotes, 'tarjeta'),
+    ...auto('ingreso', `Bebida consumida (se cobra a quien alquiló, a ${datos.precioBebida ?? 'precio costo'})`, datos.bebidaCobrada, null),
     ...manuales.filter((m) => m.tipo === 'ingreso'),
   ]
   const egresos = [
-    ...auto('egreso', 'Costo de la bebida consumida (a precio de costo)', datos.costoBebida, null),
     ...auto('egreso', 'Gastos de la noche (Caja)', datos.totalGastos, 'efectivo'),
     ...manuales.filter((m) => m.tipo === 'egreso'),
   ]

@@ -16,7 +16,8 @@ describe('Administración del evento', () => {
   const r = resumirAdministracion({
     caja: { ...CAJA_VACIA, efectivo_real: 400_000, cierre_lotes: 600_000, boleteria_efectivo: 50_000, boleteria_lotes: 0 },
     totalGastos: 8_500,
-    costoBebida: 169_500,
+    bebidaCobrada: 169_500,
+    precioBebida: 'precio costo',
     items: [
       item('a', 'egreso', 'Alquiler', 300_000, 'transferencia'),
       item('bb', 'egreso', 'Seguridad', 120_000, 'efectivo'),
@@ -28,20 +29,20 @@ describe('Administración del evento', () => {
       ['Barras · efectivo', 400_000, 'efectivo'],
       ['Barras · tarjetas (cierre de lotes)', 600_000, 'tarjeta'],
       ['Boletería · efectivo', 50_000, 'efectivo'],
+      ['Bebida consumida (se cobra a quien alquiló, a precio costo)', 169_500, null],
     ])
   })
-  it('egresos: costo de bebida, gastos de la noche y los cargados a mano', () => {
+  it('egresos: gastos de la noche y los cargados a mano (la bebida es un ingreso)', () => {
     expect(r.egresos.map((f) => [f.concepto, f.monto])).toEqual([
-      ['Costo de la bebida consumida (a precio de costo)', 169_500],
       ['Gastos de la noche (Caja)', 8_500],
       ['Alquiler', 300_000],
       ['Seguridad', 120_000],
     ])
   })
   it('resultado = ingresos − egresos', () => {
-    expect(r.totalIngresos).toBe(1_250_000)
-    expect(r.totalEgresos).toBe(598_000)
-    expect(r.resultado).toBe(652_000)
+    expect(r.totalIngresos).toBe(1_250_000 + 169_500)
+    expect(r.totalEgresos).toBe(428_500)
+    expect(r.resultado).toBe(1_419_500 - 428_500)
   })
   it('totales por forma de pago', () => {
     expect(r.porForma.efectivo).toEqual({ ingresos: 450_000, egresos: 128_500 })
@@ -49,7 +50,7 @@ describe('Administración del evento', () => {
     expect(r.porForma.transferencia).toEqual({ ingresos: 200_000, egresos: 300_000 })
   })
   it('sin nada cargado da todo en 0', () => {
-    const v = resumirAdministracion({ caja: CAJA_VACIA, totalGastos: 0, costoBebida: null, items: [] })
+    const v = resumirAdministracion({ caja: CAJA_VACIA, totalGastos: 0, bebidaCobrada: null, items: [] })
     expect([v.ingresos.length, v.egresos.length, v.resultado]).toEqual([0, 0, 0])
   })
 })

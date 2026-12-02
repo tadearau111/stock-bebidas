@@ -6,7 +6,7 @@ import { Aviso, Boton, Campo, Tarjeta, Ventana, cx } from '@/components/ui'
 import { CONCEPTOS, resumirAdministracion, type FilaAdministracion, type FormaPago, type ItemAdministracion } from '@/lib/calculos/administracion'
 import { calcularCaja } from '@/lib/calculos/caja'
 import { cajaDelEvento } from '@/lib/calculos/cajeros'
-import { costosDelEvento, soloBotellas } from '@/lib/calculos/evento'
+import { TIPOS_BARRA, costosDelEvento, soloBotellas, type TipoBarra } from '@/lib/calculos/evento'
 import { useArticulos } from '@/lib/datos'
 import { reporteAdministracion } from '@/lib/exportar/reportes'
 import { formatoFechaHora, formatoPesos, leerPrecio, mensajeError } from '@/lib/formato'
@@ -29,7 +29,10 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
   const [edicion, setEdicion] = useState<Edicion>(null)
   const { evento } = detalle
 
-  // Costo de la bebida consumida, siempre a precio de costo (lo que le cuesta al salón)
+  // Bebida consumida que se le cobra a quien alquiló: el mismo total de la pestaña Costos
+  // (barra propia → precio costo · barra concesionada → precio mayorista)
+  const tipoBarra: TipoBarra = evento.tipo_barra ?? 'propia'
+  const precioBebida = TIPOS_BARRA[tipoBarra].precio
   const costos = useMemo(() => {
     const precios = (articulos ?? []).map((a) => ({ id: a.id, nombre: a.nombre, unidad: a.unidad, precio_costo: a.precio_costo, precio_mayorista: a.precio_mayorista }))
     for (const l of detalle.lineas) {
@@ -37,14 +40,15 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
         precios.push({ id: l.articulo_id, nombre: l.articulo.nombre, unidad: l.articulo.unidad, precio_costo: null, precio_mayorista: null })
       }
     }
-    return costosDelEvento(detalle.barras, detalle.lineas, soloBotellas(detalle.retiros), precios, 'propia')
-  }, [articulos, detalle.barras, detalle.lineas, detalle.retiros])
+    return costosDelEvento(detalle.barras, detalle.lineas, soloBotellas(detalle.retiros), precios, tipoBarra)
+  }, [articulos, detalle.barras, detalle.lineas, detalle.retiros, tipoBarra])
 
   const { datos: caja } = cajaDelEvento(detalle)
   const r = resumirAdministracion({
     caja,
     totalGastos: calcularCaja(caja, detalle.gastos).totalGastos,
-    costoBebida: costos.total,
+    bebidaCobrada: costos.total,
+    precioBebida,
     items: detalle.administracion ?? [],
   })
 
@@ -54,11 +58,11 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
         <div>
           <h2 className="text-xl font-semibold">Administración</h2>
           <p className="text-sm text-suave">
-            Resumen de ingresos y egresos del evento. Lo de la Caja y el costo de la bebida se suman solos; el resto (alquiler del salón, seguridad,
-            extras) se carga acá. <b>Es solo un resumen:</b> no toca la caja fuerte ni ninguna otra parte.
+            Resumen de ingresos y egresos del evento. Lo de la Caja y la bebida consumida (que se le cobra a quien alquiló) se suman solos; el resto
+            (alquiler del salón, seguridad, extras) se carga acá. <b>Es solo un resumen:</b> no toca la caja fuerte ni ninguna otra parte.
           </p>
         </div>
-        <BotonesExportar compacto crear={() => reporteAdministracion(evento, r, costos.sinPrecio)} />
+        <BotonesExportar compacto crear={() => reporteAdministracion(evento, r, costos.sinPrecio, precioBebida)} />
       </div>
 
       {/* Totales */}
@@ -73,9 +77,10 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
           titulo="Ingresos"
           filas={r.ingresos}
           total={r.totalIngresos}
-          vacio="Todavía no hay ingresos. Se suman solos al cargar la Caja."
+          vacio="Todavía no hay ingresos. Se suman solos al cargar la Caja y las barras."
           agregar={() => setEdicion({ tipo: 'ingreso' })}
           editar={(item) => setEdicion({ tipo: item.tipo, item })}
+          nota={costos.sinPrecio.length ? `Sin ${precioBebida} (no se suman a la bebida consumida): ${costos.sinPrecio.join(', ')}.` : undefined}
         />
         <Lista
           titulo="Egresos"
@@ -84,7 +89,6 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
           vacio="Todavía no hay egresos."
           agregar={() => setEdicion({ tipo: 'egreso' })}
           editar={(item) => setEdicion({ tipo: item.tipo, item })}
-          nota={costos.sinPrecio.length ? `Sin precio de costo (no se suman al costo de bebida): ${costos.sinPrecio.join(', ')}.` : undefined}
         />
       </div>
 
@@ -113,7 +117,7 @@ export function PestanaAdministracion({ detalle }: { detalle: DetalleEvento }) {
             })}
           </tbody>
         </table>
-        <p className="px-4 pb-3 text-xs text-suave">El costo de la bebida no tiene forma de pago (sale del depósito).</p>
+        <p className="px-4 pb-3 text-xs text-suave">La bebida consumida no tiene forma de pago cargada, así que no entra en esta tabla.</p>
       </Tarjeta>
 
       <Ventana
