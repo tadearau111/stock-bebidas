@@ -16,6 +16,7 @@ const CACHE_ARCHIVOS = 'hub-archivos' // con hash en el nombre: sirven entre ver
 const CACHE_RSC = `hub-rsc-${VERSION}`
 
 const PAGINAS = [
+  '/caja',
   '/',
   '/login',
   '/eventos',

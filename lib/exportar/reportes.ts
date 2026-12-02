@@ -19,6 +19,7 @@ import {
 import { cajaCargada, calcularCaja } from '../calculos/caja'
 import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
+import type { LineaCaja, MesCaja } from '../calculos/cajaGeneral'
 import { NOMBRE_FORMA, repartir, type ItemAdministracion, type Reparto, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
@@ -670,5 +671,52 @@ export function reporteAdministracion(evento: { nombre: string; fecha: string },
       ...(reparto && partes ? ['', `Nosotros (${pct(reparto.porcentaje)}): ${$(partes.nuestro)}`, `${otraParte} (${pct(partes.porcentajeOtro)}): ${$(partes.otro)}`] : []),
     ].join('\n'),
     nombreArchivo: `admin-final-evento-${slug(evento.nombre)}-${evento.fecha}`,
+  }
+}
+
+// ------------------------------------------------------------------ Caja (menú principal): mes a mes
+
+export function reporteCajaMes(m: MesCaja, local: string): Reporte {
+  const nombre = `${nombreMes(m.mes)} ${m.anio}`
+  const $ = (v: number) => textoCelda(v, 'pesos')
+  const origen = (l: LineaCaja) => (l.origen === 'evento' ? 'Evento' : l.origen === 'tareas' ? 'Tareas semana' : 'A mano')
+  const columnas: Columna[] = [{ titulo: 'Fecha' }, { titulo: 'Concepto' }, { titulo: 'Detalle' }, { titulo: 'Origen' }, { titulo: 'Monto', tipo: 'pesos' }]
+  const fila = (l: LineaCaja): Celda[] => [l.fecha.split('-').reverse().join('/'), l.concepto, l.detalle ?? '', origen(l), l.monto]
+  return {
+    titulo: `Caja · ${nombre}`,
+    subtitulo: `${local} · Ingresos y egresos del mes`,
+    datos: [
+      ['Total ingresos', $(m.totalIngresos)],
+      ['Total egresos', $(m.totalEgresos)],
+      ['Resultado del mes', $(m.resultado)],
+    ],
+    secciones: [
+      { titulo: 'Ingresos', columnas, filas: m.ingresos.map(fila), total: ['TOTAL INGRESOS', null, null, null, m.totalIngresos], nota: m.ingresos.length ? undefined : 'Sin ingresos.' },
+      { titulo: 'Egresos', columnas, filas: m.egresos.map(fila), total: ['TOTAL EGRESOS', null, null, null, m.totalEgresos], nota: m.egresos.length ? undefined : 'Sin egresos.' },
+      {
+        titulo: 'Resultado del mes',
+        columnas: [{ titulo: 'Concepto' }, { titulo: 'Monto', tipo: 'pesos' }],
+        filas: [
+          ['Total ingresos', m.totalIngresos],
+          ['Total egresos', m.totalEgresos],
+        ],
+        total: ['RESULTADO', m.resultado],
+        nota: 'Eventos: según "Admin. final evento" de cada uno (con reparto, solo nuestra parte). Tareas semana: pagos al personal por semana.',
+      },
+    ],
+    textoWhatsApp: [
+      `*Caja · ${nombre}*`,
+      '',
+      '*INGRESOS*',
+      ...m.ingresos.map((l) => `• ${l.concepto}${l.detalle ? ` (${l.detalle})` : ''}: ${$(l.monto)}`),
+      `*Total ingresos:* ${$(m.totalIngresos)}`,
+      '',
+      '*EGRESOS*',
+      ...m.egresos.map((l) => `• ${l.concepto}${l.detalle ? ` (${l.detalle})` : ''}: ${$(l.monto)}`),
+      `*Total egresos:* ${$(m.totalEgresos)}`,
+      '',
+      `*RESULTADO DEL MES: ${$(m.resultado)}*`,
+    ].join('\n'),
+    nombreArchivo: `caja-${m.anio}-${String(m.mes).padStart(2, '0')}`,
   }
 }

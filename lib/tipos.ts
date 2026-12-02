@@ -73,6 +73,7 @@ export type Permiso =
   | 'eventos.resumen'
   | 'precios.ver'
   | 'eventos.administracion'
+  | 'caja.general'
   | 'usuarios.gestionar'
   | 'historial.ver'
   | 'info.ver'
