@@ -730,7 +730,8 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
   if (p.fecha) datos.push(['Fecha', fechaEvento(p.fecha)])
   if (p.personas) datos.push(['Personas', `${p.personas} aprox`])
   if (p.hora_desde) datos.push(['Horario', p.hora_hasta ? `de ${p.hora_desde} a ${p.hora_hasta} hs` : `desde las ${p.hora_desde} hs`])
-  if (p.valor_persona != null) datos.push(['Valor por persona', pesosMensaje(p.valor_persona)])
+  if (p.valor_persona != null) datos.push(['Tarjeta adultos', pesosMensaje(p.valor_persona)])
+  if (p.valor_ninos != null) datos.push([`Tarjeta niños${p.edad_ninos?.trim() ? ` (${p.edad_ninos.trim()})` : ''}`, pesosMensaje(p.valor_ninos)])
   return {
     titulo: `Presupuesto · ${p.cliente}`,
     subtitulo: [p.lugar, p.fecha ? fechaEvento(p.fecha) : null].filter(Boolean).join(' · '),

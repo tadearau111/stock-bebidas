@@ -22,14 +22,20 @@ describe('Presupuestos', () => {
     expect(t.startsWith('HUB - El Hall\nStefania Felice\n\n9 octubre (100 personas aprox) de 21 a 05 hs\n\nComida\n\nOpción 1\nPicada de Milanesas y papas')).toBe(true)
     expect(t).toContain('Trasnoche\n\nMini pizzas variadas')
     expect(t).toContain('Bebida\n\nFernet con Coca\nGin Herederos')
-    expect(t.endsWith('Valor Por Persona $38.000.-')).toBe(true)
+    expect(t.endsWith('Tarjeta Adultos $38.000.-')).toBe(true)
   })
   it('las secciones vacías no salen y sin fecha igual se arma', () => {
     const t = textoPresupuesto({ ...p, fecha: null, personas: null, hora_desde: null, hora_hasta: null, secciones: [{ titulo: '', texto: '' }, { titulo: 'Bebida', texto: 'Fernet' }], valor_persona: null })
     expect(t).toBe('HUB - El Hall\nStefania Felice\n\nBebida\n\nFernet')
   })
-  it('total aproximado = personas x valor por persona', () => {
+  it('tarjeta niños con rango de edad', () => {
+    const t = textoPresupuesto({ ...p, valor_ninos: 20_000, edad_ninos: '3 a 12 años' })
+    expect(t.endsWith('Tarjeta Adultos $38.000.-\nTarjeta Niños (3 a 12 años) $20.000.-')).toBe(true)
+    expect(textoPresupuesto({ ...p, valor_ninos: 20_000, edad_ninos: '' }).endsWith('Tarjeta Niños $20.000.-')).toBe(true)
+  })
+  it('total aproximado = adultos x tarjeta adultos + niños x tarjeta niños', () => {
     expect(totalAproximado(p)).toBe(3_800_000)
+    expect(totalAproximado({ ...p, ninos: 20, valor_ninos: 20_000 })).toBe(80 * 38_000 + 20 * 20_000)
     expect(totalAproximado({ personas: null, valor_persona: 1 })).toBeNull()
   })
 })

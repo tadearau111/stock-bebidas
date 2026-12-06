@@ -19,7 +19,14 @@ export interface Presupuesto {
   hora_desde: string | null
   hora_hasta: string | null
   secciones: SeccionPresupuesto[]
+  /** Tarjeta adultos (precio por adulto) */
   valor_persona: number | null
+  /** Tarjeta niños (opcional) */
+  valor_ninos?: number | null
+  /** Rango de edad de los niños, ej. "3 a 12 años" (opcional) */
+  edad_ninos?: string | null
+  /** Cantidad de niños, para el total aproximado (opcional) */
+  ninos?: number | null
   notas: string | null
   estado: EstadoPresupuesto
   evento_id: string | null
@@ -58,10 +65,24 @@ export function pesosMensaje(v: number): string {
   return '$' + v.toLocaleString('es-AR', { maximumFractionDigits: 2 }) + '.-'
 }
 
-/** Total aproximado: personas x valor por persona. */
-export function totalAproximado(p: Pick<Presupuesto, 'personas' | 'valor_persona'>): number | null {
+/**
+ * Total aproximado: adultos x tarjeta adultos + niños x tarjeta niños.
+ * Las personas son el total; los adultos son personas − niños.
+ */
+export function totalAproximado(p: Pick<Presupuesto, 'personas' | 'valor_persona' | 'valor_ninos' | 'ninos'>): number | null {
   if (!p.personas || p.valor_persona == null) return null
-  return Math.round(p.personas * p.valor_persona * 100) / 100
+  const ninos = Math.min(p.ninos ?? 0, p.personas)
+  const adultos = p.personas - ninos
+  const total = adultos * p.valor_persona + (ninos && p.valor_ninos != null ? ninos * p.valor_ninos : 0)
+  return Math.round(total * 100) / 100
+}
+
+/** Renglones de precios del mensaje: "Tarjeta Adultos $38.000.-" y, si hay, "Tarjeta Niños (3 a 12 años) $20.000.-". */
+export function lineasPrecio(p: Pick<Presupuesto, 'valor_persona' | 'valor_ninos' | 'edad_ninos'>): string[] {
+  const lineas: string[] = []
+  if (p.valor_persona != null) lineas.push(`Tarjeta Adultos ${pesosMensaje(p.valor_persona)}`)
+  if (p.valor_ninos != null) lineas.push(`Tarjeta Niños${p.edad_ninos?.trim() ? ` (${p.edad_ninos.trim()})` : ''} ${pesosMensaje(p.valor_ninos)}`)
+  return lineas
 }
 
 /** "9 octubre  (100 personas aprox) de 21 a 05 hs" */
@@ -89,6 +110,7 @@ export function textoPresupuesto(p: Omit<Presupuesto, 'id' | 'notas' | 'estado' 
     if (!titulo && !texto) continue
     bloques.push([titulo, texto].filter(Boolean).join('\n\n'))
   }
-  if (p.valor_persona != null) bloques.push(`Valor Por Persona ${pesosMensaje(p.valor_persona)}`)
+  const precios = lineasPrecio(p)
+  if (precios.length) bloques.push(precios.join('\n'))
   return bloques.join('\n\n')
 }

@@ -11,6 +11,7 @@ import {
   LUGAR_INICIAL,
   SECCIONES_INICIALES,
   lineaFecha,
+  lineasPrecio,
   textoPresupuesto,
   totalAproximado,
   type EstadoPresupuesto,
@@ -168,12 +169,16 @@ function Editor({
   const [hasta, setHasta] = useState(base?.hora_hasta ?? '05')
   const [secciones, setSecciones] = useState<SeccionPresupuesto[]>(base?.secciones?.length ? base.secciones : SECCIONES_INICIALES)
   const [valor, setValor] = useState(miles(base?.valor_persona))
+  const [valorNinos, setValorNinos] = useState(miles(base?.valor_ninos))
+  const [edadNinos, setEdadNinos] = useState(base?.edad_ninos ?? '')
+  const [ninos, setNinos] = useState(presupuesto?.ninos != null ? String(presupuesto.ninos) : '')
   const [notas, setNotas] = useState(presupuesto?.notas ?? '')
   const [estado, setEstado] = useState<EstadoPresupuesto>(presupuesto?.estado ?? 'pendiente')
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState(avisoInicial)
 
   const valorNum = leerPrecio(valor)
+  const valorNinosNum = leerPrecio(valorNinos)
   const datos = {
     lugar: lugar.trim() || null,
     cliente: cliente.trim(),
@@ -185,6 +190,9 @@ function Editor({
     hora_hasta: hasta.trim() || null,
     secciones: secciones.map((s) => ({ titulo: s.titulo.trim(), texto: s.texto.replace(/\s+$/g, '') })),
     valor_persona: valorNum == null || Number.isNaN(valorNum) ? null : valorNum,
+    valor_ninos: valorNinosNum == null || Number.isNaN(valorNinosNum) ? null : valorNinosNum,
+    edad_ninos: edadNinos.trim() || null,
+    ninos: ninos.trim() ? Number(ninos) : null,
     notas: notas.trim() || null,
     estado,
   }
@@ -200,7 +208,10 @@ function Editor({
   function validar(): string | null {
     if (!datos.cliente) return 'Escribí el nombre del cliente.'
     if (datos.personas != null && (!Number.isInteger(datos.personas) || datos.personas <= 0)) return 'La cantidad de personas tiene que ser un número entero.'
-    if (valorNum != null && (Number.isNaN(valorNum) || valorNum < 0)) return 'El valor por persona no es válido.'
+    if (valorNum != null && (Number.isNaN(valorNum) || valorNum < 0)) return 'La tarjeta de adultos no es válida.'
+    if (valorNinosNum != null && (Number.isNaN(valorNinosNum) || valorNinosNum < 0)) return 'La tarjeta de niños no es válida.'
+    if (datos.ninos != null && (!Number.isInteger(datos.ninos) || datos.ninos < 0)) return 'La cantidad de niños tiene que ser un número entero.'
+    if (datos.ninos != null && datos.personas != null && datos.ninos > datos.personas) return 'Los niños no pueden ser más que el total de personas.'
     return null
   }
 
@@ -258,7 +269,7 @@ function Editor({
     const id = await guardarTodo()
     if (!id) return
     try {
-      const notasEvento = [lineaFecha(datos), datos.valor_persona != null ? `Valor por persona ${formatoPesos(datos.valor_persona)}` : null, datos.contacto ? `Contacto: ${datos.contacto}` : null, 'Creado desde un presupuesto.']
+      const notasEvento = [lineaFecha(datos), ...lineasPrecio(datos), datos.contacto ? `Contacto: ${datos.contacto}` : null, 'Creado desde un presupuesto.']
         .filter(Boolean)
         .join(' · ')
       const eventoId = await crearEvento.mutateAsync({
@@ -389,12 +400,29 @@ function Editor({
           {/* Valor */}
           <Tarjeta className="space-y-3 p-4">
             <div className="grid grid-cols-2 gap-3">
-              <Campo etiqueta="Valor por persona ($)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ej: 38.000" />
-              <div className="rounded-lg bg-realce px-3 py-2">
-                <p className="text-xs text-suave">Total aproximado</p>
-                <p className="tabular text-lg font-semibold">{total == null ? '—' : formatoPesos(total)}</p>
-                <p className="text-[11px] text-suave">Personas × valor (no se manda)</p>
-              </div>
+              <Campo etiqueta="Tarjeta adultos ($)" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ej: 38.000" />
+              <Campo etiqueta="Tarjeta niños ($, opcional)" inputMode="decimal" value={valorNinos} onChange={(e) => setValorNinos(e.target.value)} placeholder="Ej: 20.000" />
+              <Campo etiqueta="Edad de los niños (opcional)" value={edadNinos} onChange={(e) => setEdadNinos(e.target.value)} placeholder="Ej: 3 a 12 años" />
+              <Campo
+                etiqueta="Cantidad de niños (opcional)"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={ninos}
+                onChange={(e) => setNinos(e.target.value)}
+                placeholder="Ej: 20"
+                ayuda="Para el total aproximado"
+              />
+            </div>
+            <div className="rounded-lg bg-realce px-3 py-2">
+              <p className="text-xs text-suave">Total aproximado (no se manda)</p>
+              <p className="tabular text-lg font-semibold">{total == null ? '—' : formatoPesos(total)}</p>
+              <p className="text-[11px] text-suave">
+                {datos.personas
+                  ? `${datos.personas - Math.min(datos.ninos ?? 0, datos.personas)} adultos × tarjeta adultos` +
+                    (datos.ninos && datos.valor_ninos != null ? ` + ${datos.ninos} niños × tarjeta niños` : '')
+                  : 'Cargá la cantidad de personas'}
+              </p>
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium">Notas internas (no se mandan)</label>

@@ -14,6 +14,7 @@ function lanzar<T>(r: { data: T; error: unknown }): T {
 const normalizar = (p: Presupuesto): Presupuesto => ({
   ...p,
   valor_persona: p.valor_persona == null ? null : Number(p.valor_persona),
+  valor_ninos: p.valor_ninos == null ? null : Number(p.valor_ninos),
   secciones: Array.isArray(p.secciones) ? p.secciones : [],
 })
 
