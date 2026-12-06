@@ -746,7 +746,12 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
           .map((l) => l.trim())
           .filter(Boolean)
           .map((l) => [l] as Celda[]),
-      })),
+      }))
+      .concat(
+        p.sena?.trim()
+          ? [{ titulo: 'Seña', columnas: [{ titulo: 'Seña' }], filas: p.sena.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => [l] as Celda[]) }]
+          : [],
+      ),
     textoWhatsApp: textoPresupuesto(p),
     nombreArchivo: `presupuesto-${slug(p.cliente)}${p.fecha ? `-${p.fecha}` : ''}`,
   }

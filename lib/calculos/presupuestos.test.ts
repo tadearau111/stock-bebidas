@@ -33,6 +33,11 @@ describe('Presupuestos', () => {
     expect(t.endsWith('Tarjeta Adultos $38.000.-\nTarjeta Niños (3 a 12 años) $20.000.-')).toBe(true)
     expect(textoPresupuesto({ ...p, valor_ninos: 20_000, edad_ninos: '' }).endsWith('Tarjeta Niños $20.000.-')).toBe(true)
   })
+  it('la seña sale al final, después de los precios (y si está vacía no sale)', () => {
+    const t = textoPresupuesto({ ...p, sena: 'Para reservar la fecha se debe abonar el valor de 30 tarjetas.' })
+    expect(t.endsWith('Tarjeta Adultos $38.000.-\n\nSeña\n\nPara reservar la fecha se debe abonar el valor de 30 tarjetas.')).toBe(true)
+    expect(textoPresupuesto({ ...p, sena: '  ' }).endsWith('Tarjeta Adultos $38.000.-')).toBe(true)
+  })
   it('total aproximado = adultos x tarjeta adultos + niños x tarjeta niños', () => {
     expect(totalAproximado(p)).toBe(3_800_000)
     expect(totalAproximado({ ...p, ninos: 20, valor_ninos: 20_000 })).toBe(80 * 38_000 + 20 * 20_000)

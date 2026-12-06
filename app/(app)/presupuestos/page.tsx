@@ -10,6 +10,7 @@ import {
   ESTADOS,
   LUGAR_INICIAL,
   SECCIONES_INICIALES,
+  SENA_INICIAL,
   lineaFecha,
   lineasPrecio,
   textoPresupuesto,
@@ -172,6 +173,8 @@ function Editor({
   const [valorNinos, setValorNinos] = useState(miles(base?.valor_ninos))
   const [edadNinos, setEdadNinos] = useState(base?.edad_ninos ?? '')
   const [ninos, setNinos] = useState(presupuesto?.ninos != null ? String(presupuesto.ninos) : '')
+  // Uno existente: su seña · uno nuevo: la del último (o el texto de ejemplo)
+  const [sena, setSena] = useState(presupuesto ? (presupuesto.sena ?? '') : ultimo?.sena || SENA_INICIAL)
   const [notas, setNotas] = useState(presupuesto?.notas ?? '')
   const [estado, setEstado] = useState<EstadoPresupuesto>(presupuesto?.estado ?? 'pendiente')
   const [error, setError] = useState('')
@@ -193,6 +196,7 @@ function Editor({
     valor_ninos: valorNinosNum == null || Number.isNaN(valorNinosNum) ? null : valorNinosNum,
     edad_ninos: edadNinos.trim() || null,
     ninos: ninos.trim() ? Number(ninos) : null,
+    sena: sena.trim() || null,
     notas: notas.trim() || null,
     estado,
   }
@@ -425,8 +429,24 @@ function Editor({
               </p>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium">Notas internas (no se mandan)</label>
-              <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Ej: pidió precio con trasnoche" className={area} />
+              <label htmlFor="presupuesto-sena" className="mb-1 block text-sm font-medium">
+                Seña (para reservar la fecha)
+              </label>
+              <textarea
+                id="presupuesto-sena"
+                value={sena}
+                onChange={(e) => setSena(e.target.value)}
+                rows={Math.max(2, sena.split('\n').length)}
+                placeholder="Ej: Para reservar la fecha se debe abonar el valor de 30 tarjetas."
+                className={area}
+              />
+              <p className="mt-1 text-xs text-suave">Sale al final del mensaje. Si la dejás vacía, no sale.</p>
+            </div>
+            <div>
+              <label htmlFor="presupuesto-notas" className="mb-1 block text-sm font-medium">
+                Notas internas (no se mandan)
+              </label>
+              <textarea id="presupuesto-notas" value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Ej: pidió precio con trasnoche" className={area} />
             </div>
           </Tarjeta>
         </div>

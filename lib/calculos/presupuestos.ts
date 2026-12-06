@@ -27,6 +27,8 @@ export interface Presupuesto {
   edad_ninos?: string | null
   /** Cantidad de niños, para el total aproximado (opcional) */
   ninos?: number | null
+  /** Condiciones de la seña para reservar la fecha (texto libre) */
+  sena?: string | null
   notas: string | null
   estado: EstadoPresupuesto
   evento_id: string | null
@@ -40,6 +42,9 @@ export const ESTADOS: { id: EstadoPresupuesto; nombre: string }[] = [
   { id: 'aceptado', nombre: 'Aceptado' },
   { id: 'rechazado', nombre: 'Rechazado' },
 ]
+
+/** Texto de seña con el que arranca el primer presupuesto (después, el del último). */
+export const SENA_INICIAL = 'Para reservar la fecha se debe abonar el valor de 30 tarjetas.'
 
 /** Lugar por defecto (el del primer presupuesto de ejemplo). */
 export const LUGAR_INICIAL = 'HUB - El Hall'
@@ -112,5 +117,6 @@ export function textoPresupuesto(p: Omit<Presupuesto, 'id' | 'notas' | 'estado' 
   }
   const precios = lineasPrecio(p)
   if (precios.length) bloques.push(precios.join('\n'))
+  if (p.sena?.trim()) bloques.push(`Seña\n\n${p.sena.trim()}`)
   return bloques.join('\n\n')
 }
