@@ -60,9 +60,12 @@ export async function reporteAPdf(reporte: Reporte, opciones: { logo?: string | 
       doc.addPage()
       y = margen
     }
-    doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(20)
-    doc.text(s.titulo, margen, y)
-    y += 2
+    // Si el encabezado de la tabla ya dice el nombre de la sección, no se repite arriba
+    if (!s.sinTitulo) {
+      doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(20)
+      doc.text(s.titulo, margen, y)
+      y += 2
+    }
     autoTable(doc, {
       startY: y,
       head: [s.columnas.map((c) => c.titulo)],

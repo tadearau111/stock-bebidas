@@ -37,6 +37,8 @@ export interface Seccion {
   columnas: Columna[]
   filas: Celda[][]
   total?: Celda[]
+  /** En el PDF, no repetir el título arriba de la tabla (el encabezado negro ya lo dice) */
+  sinTitulo?: boolean
   /** índices de filas que van en rojo (ej: bajo mínimo) */
   resaltar?: number[]
   nota?: string
@@ -740,6 +742,7 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
       .filter((s) => s.titulo.trim() || s.texto.trim())
       .map((s) => ({
         titulo: s.titulo.trim() || ' ',
+        sinTitulo: true,
         columnas: [{ titulo: s.titulo.trim() || 'Detalle' }],
         filas: s.texto
           .split('\n')
@@ -749,7 +752,7 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
       }))
       .concat(
         p.sena?.trim()
-          ? [{ titulo: 'Seña', columnas: [{ titulo: 'Seña' }], filas: p.sena.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => [l] as Celda[]) }]
+          ? [{ titulo: 'Seña', sinTitulo: true, columnas: [{ titulo: 'Seña' }], filas: p.sena.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => [l] as Celda[]) }]
           : [],
       ),
     textoWhatsApp: textoPresupuesto(p),
