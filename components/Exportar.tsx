@@ -12,6 +12,7 @@ async function generar(reporte: Reporte, formato: 'excel' | 'pdf') {
     const { reporteAExcel } = await import('@/lib/exportar/excel')
     return { blob: await reporteAExcel(reporte), nombre: `${reporte.nombreArchivo}.xlsx` }
   }
+  if (reporte.pdf) return { blob: await reporte.pdf(), nombre: `${reporte.nombreArchivo}.pdf` }
   const { reporteAPdf } = await import('@/lib/exportar/pdf')
   return { blob: await reporteAPdf(reporte), nombre: `${reporte.nombreArchivo}.pdf` }
 }

@@ -32,7 +32,7 @@ const PAGINAS = [
   '/papelera',
   '/mas',
 ]
-const OTROS = ['/manifest.webmanifest', '/logo-hub.png', '/logo-hub-negro.png', '/icono-192.png', '/icono-512.png', '/icon.png', '/apple-icon.png']
+const OTROS = ['/manifest.webmanifest', '/logo-hub.png', '/logo-hub-negro.png', '/logo-hub-negro-hd.png', '/icono-192.png', '/icono-512.png', '/icon.png', '/apple-icon.png']
 
 /** Busca los archivos de la app que usa un texto (HTML o JS). */
 function archivosEn(texto) {

@@ -52,6 +52,8 @@ export interface Reporte {
   secciones: Seccion[]
   textoWhatsApp: string
   nombreArchivo: string // sin extensión
+  /** PDF con diseño propio (ej. presupuestos). Si no está, se usa el formato de tabla. */
+  pdf?: () => Promise<Blob>
 }
 
 // ------------------------------------------------------------------ Formatos
@@ -756,6 +758,7 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
           : [],
       ),
     textoWhatsApp: textoPresupuesto(p),
+    pdf: async () => (await import('./pdfPresupuesto')).presupuestoAPdf(p),
     nombreArchivo: `presupuesto-${slug(p.cliente)}${p.fecha ? `-${p.fecha}` : ''}`,
   }
 }
