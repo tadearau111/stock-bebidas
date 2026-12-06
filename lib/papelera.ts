@@ -20,6 +20,7 @@ export type TipoPapelera =
   | 'retiro_cajero'
   | 'administracion'
   | 'caja_general'
+  | 'presupuesto'
 
 export interface ItemPapelera {
   id: string

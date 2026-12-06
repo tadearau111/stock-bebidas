@@ -22,6 +22,7 @@ const TIPOS: Record<TipoPapelera, string> = {
   retiro_cajero: 'Retiro a cajero',
   administracion: 'Admin. final evento',
   caja_general: 'Caja',
+  presupuesto: 'Presupuesto',
 }
 
 export default function PaginaPapelera() {

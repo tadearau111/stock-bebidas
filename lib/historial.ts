@@ -34,6 +34,7 @@ const SUJETOS: Record<string, string> = {
   evento_administracion: 'fila de Admin. final evento',
   evento_reparto: 'reparto del resultado',
   caja_general: 'movimiento de la Caja',
+  presupuestos: 'presupuesto',
   movimientos: 'movimiento del depósito',
   eventos: 'evento',
   barras: 'barra',
@@ -50,7 +51,7 @@ const SUJETOS: Record<string, string> = {
 
 export const AREAS: Record<string, string[]> = {
   'Depósito y artículos': ['articulos', 'movimientos', 'tragos', 'proveedores'],
-  Eventos: ['eventos', 'barras', 'barra_articulos', 'reposiciones', 'retiros', 'bebida_abierta', 'evento_asignaciones'],
+  Eventos: ['presupuestos', 'eventos', 'barras', 'barra_articulos', 'reposiciones', 'retiros', 'bebida_abierta', 'evento_asignaciones'],
   Caja: ['evento_caja', 'evento_gastos', 'evento_cajeros', 'cajero_retiros', 'evento_administracion', 'evento_reparto', 'caja_fuerte_movimientos', 'caja_general'],
   Info: ['notas_info'],
   'Usuarios y permisos': ['perfiles', 'miembros', 'roles', 'rol_permisos'],
@@ -112,6 +113,15 @@ const CAMPOS: Record<string, string> = {
   concepto: 'Concepto',
   porcentaje: 'Porcentaje',
   otra_parte: 'Otra parte',
+  cliente: 'Cliente',
+  contacto: 'Contacto',
+  lugar: 'Lugar',
+  tipo_evento: 'Tipo de evento',
+  hora_desde: 'Desde',
+  hora_hasta: 'Hasta',
+  valor_persona: 'Valor por persona',
+  estado: 'Estado',
+  secciones: 'Secciones',
   forma_pago: 'Forma de pago',
   mayorista_automatico: 'Mayorista automático',
 }
@@ -124,6 +134,7 @@ const VALORES: Record<string, Record<string, string>> = {
   forma_pago: { efectivo: 'Efectivo', transferencia: 'Transferencia' },
   unidad: { unidad: 'Unidad', bolsa: 'Bolsa' },
   tipo_barra: { propia: 'Barra propia', concesionada: 'Barra concesionada' },
+  estado: { pendiente: 'Pendiente', enviado: 'Enviado', aceptado: 'Aceptado', rechazado: 'Rechazado' },
   cuartos: { '1': '¼', '2': '½', '3': '¾', '4': 'Entera' },
 }
 
@@ -131,12 +142,15 @@ const fmtFechaHora = new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: '
 
 const CAMPOS_PESOS = new Set([
   'precio_costo', 'precio_venta', 'precio_mayorista', 'efectivo_real', 'efectivo_sistema', 'cierre_lotes', 'tarjetas_sistema',
-  'boleteria_efectivo', 'boleteria_lotes', 'guardarropas_efectivo', 'guardarropas_lotes', 'cambio_proxima_caja', 'monto',
+  'boleteria_efectivo', 'boleteria_lotes', 'guardarropas_efectivo', 'guardarropas_lotes', 'cambio_proxima_caja', 'monto', 'valor_persona', 'precio',
 ])
 
 export function formatoValor(campo: string, valor: unknown, nombres?: Nombres): string {
   if (valor == null || valor === '') return '—'
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
+  if (campo === 'secciones' && Array.isArray(valor)) {
+    return (valor as { titulo: string; texto: string }[]).map((x) => `${x.titulo}: ${x.texto.replace(/\n+/g, ' / ')}`).join(' · ') || '—'
+  }
   if (campo === 'personal' && Array.isArray(valor)) {
     return (valor as { rol: string; cantidad: number | null }[]).map((p) => `${p.rol}${p.cantidad != null ? ` ${p.cantidad}` : ''}`).join(', ') || '—'
   }

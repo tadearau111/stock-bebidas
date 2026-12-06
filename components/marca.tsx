@@ -157,6 +157,13 @@ export const IconoTareas = (p: Icono) => (
   </Base>
 )
 
+export const IconoPresupuestos = (p: Icono) => (
+  <Base {...p}>
+    <path d="M7 3h7l4 4v14H7z" />
+    <path d="M14 3v4h4M10 12h5M10 16h5" />
+  </Base>
+)
+
 export const IconoCaja = (p: Icono) => (
   <Base {...p}>
     <rect x="3" y="6" width="18" height="12" rx="2" />

@@ -20,6 +20,7 @@ import { cajaCargada, calcularCaja } from '../calculos/caja'
 import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
 import type { LineaCaja, MesCaja } from '../calculos/cajaGeneral'
+import { pesosMensaje, textoPresupuesto, type Presupuesto } from '../calculos/presupuestos'
 import { NOMBRE_FORMA, repartir, type ItemAdministracion, type Reparto, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
@@ -718,5 +719,34 @@ export function reporteCajaMes(m: MesCaja, local: string): Reporte {
       `*RESULTADO DEL MES: ${$(m.resultado)}*`,
     ].join('\n'),
     nombreArchivo: `caja-${m.anio}-${String(m.mes).padStart(2, '0')}`,
+  }
+}
+
+// ------------------------------------------------------------------ Presupuesto
+
+export function reportePresupuesto(p: Presupuesto): Reporte {
+  const datos: [string, string][] = [['Cliente', p.cliente]]
+  if (p.tipo_evento) datos.push(['Evento', p.tipo_evento])
+  if (p.fecha) datos.push(['Fecha', fechaEvento(p.fecha)])
+  if (p.personas) datos.push(['Personas', `${p.personas} aprox`])
+  if (p.hora_desde) datos.push(['Horario', p.hora_hasta ? `de ${p.hora_desde} a ${p.hora_hasta} hs` : `desde las ${p.hora_desde} hs`])
+  if (p.valor_persona != null) datos.push(['Valor por persona', pesosMensaje(p.valor_persona)])
+  return {
+    titulo: `Presupuesto · ${p.cliente}`,
+    subtitulo: [p.lugar, p.fecha ? fechaEvento(p.fecha) : null].filter(Boolean).join(' · '),
+    datos,
+    secciones: p.secciones
+      .filter((s) => s.titulo.trim() || s.texto.trim())
+      .map((s) => ({
+        titulo: s.titulo.trim() || ' ',
+        columnas: [{ titulo: s.titulo.trim() || 'Detalle' }],
+        filas: s.texto
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((l) => [l] as Celda[]),
+      })),
+    textoWhatsApp: textoPresupuesto(p),
+    nombreArchivo: `presupuesto-${slug(p.cliente)}${p.fecha ? `-${p.fecha}` : ''}`,
   }
 }

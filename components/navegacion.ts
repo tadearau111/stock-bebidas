@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
-import { IconoDeposito, IconoEventos, IconoHistorial, IconoInfo, IconoInicio, IconoCajaFuerte, IconoMovimientos, IconoPapelera, IconoTareas, IconoUsuarios, IconoCaja } from '@/components/marca'
+import { IconoDeposito, IconoEventos, IconoHistorial, IconoInfo, IconoInicio, IconoCajaFuerte, IconoMovimientos, IconoPapelera, IconoTareas, IconoUsuarios, IconoCaja, IconoPresupuestos } from '@/components/marca'
 import type { Permiso } from '@/lib/tipos'
 
 export interface Seccion {
@@ -16,6 +16,7 @@ export const secciones: Seccion[] = [
   { href: '/info', etiqueta: 'Info', Icono: IconoInfo, permiso: 'info.ver' },
   { href: '/deposito', etiqueta: 'Depósito', Icono: IconoDeposito, permiso: 'deposito.ver' },
   { href: '/movimientos', etiqueta: 'Movimientos', Icono: IconoMovimientos, permiso: 'deposito.ver' },
+  { href: '/presupuestos', etiqueta: 'Presupuestos', Icono: IconoPresupuestos, permiso: 'presupuestos.gestionar' },
   { href: '/caja', etiqueta: 'Caja', Icono: IconoCaja, permiso: 'caja.general' },
   { href: '/caja-fuerte', etiqueta: 'Caja fuerte', Icono: IconoCajaFuerte, permiso: 'caja_fuerte.gestionar' },
   { href: '/tareas-semana', etiqueta: 'Tareas semana', Icono: IconoTareas, permiso: 'caja_fuerte.gestionar' },

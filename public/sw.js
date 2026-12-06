@@ -17,6 +17,7 @@ const CACHE_RSC = `hub-rsc-${VERSION}`
 
 const PAGINAS = [
   '/caja',
+  '/presupuestos',
   '/',
   '/login',
   '/eventos',
