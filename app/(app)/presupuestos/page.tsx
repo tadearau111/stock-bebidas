@@ -2,9 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useId, useMemo, useState, type FormEvent } from 'react'
 import { BotonesExportar } from '@/components/Exportar'
-import { Aviso, Boton, Campo, Cargando, Etiqueta, Tarjeta, cx } from '@/components/ui'
+import { Aviso, Boton, Campo, Cargando, Etiqueta, Tarjeta, Ventana, cx } from '@/components/ui'
 import { coincideBusqueda } from '@/lib/calculos/stock'
 import {
   ESTADOS,
@@ -20,9 +20,11 @@ import {
   type SeccionPresupuesto,
 } from '@/lib/calculos/presupuestos'
 import { useEventos, useGuardarEvento } from '@/lib/eventos'
-import { reportePresupuesto } from '@/lib/exportar/reportes'
-import { formatoFechaEvento, formatoPesos, leerPrecio, mensajeError } from '@/lib/formato'
+import { reportePresupuesto, reporteRecibo } from '@/lib/exportar/reportes'
+import { formatoFechaEvento, formatoPesos, hoyISO, leerPrecio, mensajeError } from '@/lib/formato'
 import { useBorrarPresupuesto, useGuardarPresupuesto, usePresupuestos } from '@/lib/presupuestos'
+import { useBorrarRecibo, useGuardarRecibo, useRecibos } from '@/lib/recibos'
+import { CONCEPTOS_RECIBO, montoEnLetras, type Recibo } from '@/lib/calculos/recibos'
 import { useSesion } from '@/lib/sesion'
 
 export default function PaginaPresupuestos() {
@@ -179,6 +181,9 @@ function Editor({
   const [estado, setEstado] = useState<EstadoPresupuesto>(presupuesto?.estado ?? 'pendiente')
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState(avisoInicial)
+  const [vista, setVista] = useState<'presupuesto' | 'recibos'>('presupuesto')
+  const { data: todosRecibos } = useRecibos()
+  const cantidadRecibos = presupuesto ? (todosRecibos ?? []).filter((r) => r.presupuesto_id === presupuesto.id).length : 0
 
   const valorNum = leerPrecio(valor)
   const valorNinosNum = leerPrecio(valorNinos)
@@ -325,10 +330,29 @@ function Editor({
         )}
       </div>
 
+      {/* Pestañas: el presupuesto y sus recibos (los recibos, una vez guardado) */}
+      {presupuesto && (
+        <div className="flex gap-1 border-b border-borde">
+          {(['presupuesto', 'recibos'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setVista(v)}
+              className={cx('rounded-t-lg px-4 py-2 text-sm', vista === v ? 'plata font-semibold' : 'text-suave hover:bg-realce hover:text-tinta')}
+            >
+              {v === 'presupuesto' ? 'Presupuesto' : `Recibos${cantidadRecibos ? ` (${cantidadRecibos})` : ''}`}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <Aviso>{error}</Aviso>}
       {aviso && <Aviso tipo="ok">✓ {aviso}</Aviso>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {vista === 'recibos' && presupuesto && <PestanaRecibos presupuesto={presupuesto} recibos={todosRecibos ?? []} />}
+
+      {/* Se oculta (sin perder lo que se está escribiendo) mientras se ven los recibos */}
+      <div className={cx('grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]', vista === 'recibos' && 'hidden')}>
         <div className="space-y-5">
           {/* Cliente y fecha */}
           <Tarjeta className="space-y-3 p-4">
@@ -488,5 +512,195 @@ function Editor({
         </div>
       </div>
     </div>
+  )
+}
+
+// ------------------------------------------------------------------ Recibos de dinero
+
+function PestanaRecibos({ presupuesto, recibos }: { presupuesto: Presupuesto; recibos: Recibo[] }) {
+  const [edicion, setEdicion] = useState<{ recibo?: Recibo } | null>(null)
+  const propios = recibos.filter((r) => r.presupuesto_id === presupuesto.id)
+  const total = Math.round(propios.reduce((t, r) => t + r.monto, 0) * 100) / 100
+  const presupuestado = totalAproximado(presupuesto)
+  // Alias usados antes (para sugerir), los más recientes primero
+  const alias = [...new Set([...recibos].reverse().map((r) => r.alias?.trim()).filter((a): a is string => !!a))]
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm text-suave">Cada pago del cliente (seña, pagos a cuenta, saldo) con su recibo en PDF para mandarle. No toca la caja ni nada más.</p>
+        <Boton onClick={() => setEdicion({})}>+ Nuevo recibo</Boton>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Tarjeta className="border-marca-500 px-4 py-3">
+          <p className="text-xs text-suave">Total recibido</p>
+          <p className="tabular texto-plata text-2xl font-semibold">{formatoPesos(total)}</p>
+        </Tarjeta>
+        {presupuestado != null && (
+          <>
+            <Tarjeta className="px-4 py-3">
+              <p className="text-xs text-suave">Total aproximado del presupuesto</p>
+              <p className="tabular text-2xl font-semibold">{formatoPesos(presupuestado)}</p>
+            </Tarjeta>
+            <Tarjeta className="col-span-2 px-4 py-3 sm:col-span-1">
+              <p className="text-xs text-suave">Falta (aprox.)</p>
+              <p className="tabular text-2xl font-semibold">{formatoPesos(Math.max(0, Math.round((presupuestado - total) * 100) / 100))}</p>
+            </Tarjeta>
+          </>
+        )}
+      </div>
+
+      {propios.length === 0 ? (
+        <Tarjeta className="px-4 py-8 text-center text-suave">Todavía no hay recibos. Tocá “+ Nuevo recibo” cuando te paguen la seña.</Tarjeta>
+      ) : (
+        <Tarjeta className="divide-y divide-borde">
+          {propios.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <button onClick={() => setEdicion({ recibo: r })} className="min-w-0 text-left">
+                <span className="block font-medium">
+                  Nº {String(r.numero).padStart(4, '0')} · {r.concepto || 'Pago'} · <span className="tabular">{formatoPesos(r.monto)}</span>
+                </span>
+                <span className="block text-xs text-suave">
+                  {r.fecha.split('-').reverse().join('/')} · {r.forma_pago === 'efectivo' ? 'Efectivo' : `Transferencia${r.alias ? ` (${r.alias})` : ''}`} ·{' '}
+                  <span className="text-marca-700 underline">Editar</span>
+                </span>
+              </button>
+              <BotonesExportar compacto crear={() => reporteRecibo(presupuesto, r, propios)} />
+            </div>
+          ))}
+        </Tarjeta>
+      )}
+
+      <Ventana abierta={!!edicion} alCerrar={() => setEdicion(null)} titulo={edicion?.recibo ? `Recibo Nº ${String(edicion.recibo.numero).padStart(4, '0')}` : 'Nuevo recibo'}>
+        {edicion && (
+          <FormRecibo
+            key={edicion.recibo?.id ?? 'nuevo'}
+            presupuesto={presupuesto}
+            recibo={edicion.recibo}
+            alias={alias}
+            primero={propios.length === 0}
+            alTerminar={() => setEdicion(null)}
+          />
+        )}
+      </Ventana>
+    </div>
+  )
+}
+
+function FormRecibo({
+  presupuesto,
+  recibo,
+  alias,
+  primero,
+  alTerminar,
+}: {
+  presupuesto: Presupuesto
+  recibo?: Recibo
+  alias: string[]
+  primero: boolean
+  alTerminar: () => void
+}) {
+  const guardar = useGuardarRecibo()
+  const borrar = useBorrarRecibo()
+  const listaAlias = useId()
+  const listaConceptos = useId()
+  const [fecha, setFecha] = useState(recibo?.fecha ?? hoyISO())
+  const [monto, setMonto] = useState(recibo ? recibo.monto.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '')
+  const [forma, setForma] = useState<'efectivo' | 'transferencia'>(recibo?.forma_pago ?? 'transferencia')
+  const [aliasTexto, setAlias] = useState(recibo?.alias ?? alias[0] ?? '')
+  const [concepto, setConcepto] = useState(recibo?.concepto ?? (primero ? 'Seña' : 'Pago a cuenta'))
+  const [recibidoDe, setRecibidoDe] = useState(recibo?.recibido_de ?? presupuesto.cliente)
+  const [notas, setNotas] = useState(recibo?.notas ?? '')
+  const [error, setError] = useState('')
+  const m = leerPrecio(monto)
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return setError('Elegí la fecha del pago.')
+    if (m == null || Number.isNaN(m) || m <= 0) return setError('Poné el monto recibido.')
+    if (forma === 'transferencia' && !aliasTexto.trim()) return setError('Escribí a qué alias se transfirió.')
+    try {
+      await guardar.mutateAsync({
+        id: recibo?.id,
+        datos: {
+          presupuesto_id: presupuesto.id,
+          fecha,
+          monto: m,
+          forma_pago: forma,
+          alias: forma === 'transferencia' ? aliasTexto.trim() : null,
+          concepto: concepto.trim() || null,
+          recibido_de: recibidoDe.trim() || presupuesto.cliente,
+          notas: notas.trim() || null,
+        },
+      })
+      alTerminar()
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  async function eliminar() {
+    if (!recibo || !confirm(`¿Borrar el recibo Nº ${String(recibo.numero).padStart(4, '0')} de ${formatoPesos(recibo.monto)}? Va a la papelera durante 30 días.`)) return
+    try {
+      await borrar.mutateAsync(recibo.id)
+      alTerminar()
+    } catch (err) {
+      setError(mensajeError(err))
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="Fecha del pago" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <Campo etiqueta="Monto recibido ($) *" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Ej: 500.000" autoFocus={!recibo} />
+      </div>
+      {m != null && !Number.isNaN(m) && m > 0 && <p className="-mt-2 text-xs text-suave">Son {montoEnLetras(m)}.</p>}
+      <div>
+        <p className="mb-1 text-sm font-medium">Forma de pago</p>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-realce p-1 text-sm">
+          {(['efectivo', 'transferencia'] as const).map((f) => (
+            <button key={f} type="button" onClick={() => setForma(f)} className={cx('rounded-md py-2', forma === f ? 'plata font-semibold' : 'text-suave')}>
+              {f === 'efectivo' ? 'Efectivo' : 'Transferencia'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {forma === 'transferencia' && (
+        <>
+          <Campo etiqueta="¿A qué alias? *" value={aliasTexto} onChange={(e) => setAlias(e.target.value)} list={listaAlias} autoComplete="off" placeholder="Ej: hub.elhall" />
+          <datalist id={listaAlias}>
+            {alias.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+        </>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Campo etiqueta="Concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} list={listaConceptos} autoComplete="off" placeholder="Ej: Seña" />
+        <Campo etiqueta="Recibido de" value={recibidoDe} onChange={(e) => setRecibidoDe(e.target.value)} />
+      </div>
+      <datalist id={listaConceptos}>
+        {CONCEPTOS_RECIBO.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+      <Campo etiqueta="Notas (opcional)" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Sale en el recibo" />
+      {error && <Aviso>{error}</Aviso>}
+      <div className="flex flex-wrap justify-between gap-2">
+        {recibo ? (
+          <Boton variante="peligro" onClick={eliminar} cargando={borrar.isPending} textoCargando="Borrando…">
+            Borrar
+          </Boton>
+        ) : (
+          <span />
+        )}
+        <Boton type="submit" cargando={guardar.isPending}>
+          {recibo ? 'Guardar cambios' : 'Guardar recibo'}
+        </Boton>
+      </div>
+    </form>
   )
 }

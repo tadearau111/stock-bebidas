@@ -35,6 +35,7 @@ const SUJETOS: Record<string, string> = {
   evento_reparto: 'reparto del resultado',
   caja_general: 'movimiento de la Caja',
   presupuestos: 'presupuesto',
+  recibos: 'recibo',
   movimientos: 'movimiento del depósito',
   eventos: 'evento',
   barras: 'barra',
@@ -51,7 +52,7 @@ const SUJETOS: Record<string, string> = {
 
 export const AREAS: Record<string, string[]> = {
   'Depósito y artículos': ['articulos', 'movimientos', 'tragos', 'proveedores'],
-  Eventos: ['presupuestos', 'eventos', 'barras', 'barra_articulos', 'reposiciones', 'retiros', 'bebida_abierta', 'evento_asignaciones'],
+  Eventos: ['presupuestos', 'recibos', 'eventos', 'barras', 'barra_articulos', 'reposiciones', 'retiros', 'bebida_abierta', 'evento_asignaciones'],
   Caja: ['evento_caja', 'evento_gastos', 'evento_cajeros', 'cajero_retiros', 'evento_administracion', 'evento_reparto', 'caja_fuerte_movimientos', 'caja_general'],
   Info: ['notas_info'],
   'Usuarios y permisos': ['perfiles', 'miembros', 'roles', 'rol_permisos'],
@@ -122,6 +123,9 @@ const CAMPOS: Record<string, string> = {
   valor_persona: 'Valor por persona',
   estado: 'Estado',
   secciones: 'Secciones',
+  alias: 'Alias',
+  recibido_de: 'Recibido de',
+  numero: 'Número',
   forma_pago: 'Forma de pago',
   mayorista_automatico: 'Mayorista automático',
 }

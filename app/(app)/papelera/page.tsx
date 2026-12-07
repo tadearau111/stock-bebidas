@@ -23,6 +23,7 @@ const TIPOS: Record<TipoPapelera, string> = {
   administracion: 'Admin. final evento',
   caja_general: 'Caja',
   presupuesto: 'Presupuesto',
+  recibo: 'Recibo',
 }
 
 export default function PaginaPapelera() {

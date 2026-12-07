@@ -21,6 +21,7 @@ import { nombreMes, type RenglonResumen } from '../calculos/cajaFuerte'
 import { cajaDelEvento, resumirCajeros } from '../calculos/cajeros'
 import type { LineaCaja, MesCaja } from '../calculos/cajaGeneral'
 import { pesosMensaje, textoPresupuesto, type Presupuesto } from '../calculos/presupuestos'
+import { montoEnLetras, totalRecibidoHasta, type Recibo } from '../calculos/recibos'
 import { NOMBRE_FORMA, repartir, type ItemAdministracion, type Reparto, type ResumenAdministracion } from '../calculos/administracion'
 import type { ResumenMesTareas } from '../calculos/tareas'
 import type { Articulo, DetalleEvento } from '../tipos'
@@ -760,5 +761,39 @@ export function reportePresupuesto(p: Presupuesto): Reporte {
     textoWhatsApp: textoPresupuesto(p),
     pdf: async () => (await import('./pdfPresupuesto')).presupuestoAPdf(p),
     nombreArchivo: `presupuesto-${slug(p.cliente)}${p.fecha ? `-${p.fecha}` : ''}`,
+  }
+}
+
+// ------------------------------------------------------------------ Recibo de dinero
+
+export function reporteRecibo(p: Presupuesto, r: Recibo, recibos: Recibo[]): Reporte {
+  const total = recibos.length > 1 ? totalRecibidoHasta(recibos, r) : null
+  const quien = r.recibido_de?.trim() || p.cliente
+  const pagoTexto = r.forma_pago === 'efectivo' ? 'Efectivo' : `Transferencia${r.alias?.trim() ? ` (alias ${r.alias.trim()})` : ''}`
+  const numero = String(r.numero).padStart(4, '0')
+  const datos: [string, string][] = [
+    ['Recibí de', quien],
+    ['Monto', textoCelda(r.monto, 'pesos')],
+    ['Forma de pago', pagoTexto],
+  ]
+  if (r.concepto?.trim()) datos.push(['Concepto', r.concepto.trim()])
+  if (p.fecha) datos.push(['Fecha del evento', fechaEvento(p.fecha)])
+  return {
+    titulo: `Recibo Nº ${numero} · ${quien}`,
+    subtitulo: [p.lugar, r.fecha.split('-').reverse().join('/')].filter(Boolean).join(' · '),
+    datos,
+    secciones: [],
+    textoWhatsApp: [
+      `*${p.lugar?.trim() || 'HUB'} · Recibo Nº ${numero}*`,
+      `Fecha: ${r.fecha.split('-').reverse().join('/')}`,
+      '',
+      `Recibí de ${quien} la suma de *${textoCelda(r.monto, 'pesos')}* (${montoEnLetras(r.monto)})${r.concepto?.trim() ? ` en concepto de ${r.concepto.trim().toLowerCase()}` : ''}.`,
+      `Forma de pago: ${pagoTexto}`,
+      ...(total != null ? [`Total recibido a la fecha: ${textoCelda(total, 'pesos')}`] : []),
+      '',
+      `Evento: ${[p.tipo_evento, p.fecha ? fechaEvento(p.fecha) : null, p.personas ? `${p.personas} personas` : null].filter(Boolean).join(' · ')}`,
+    ].join('\n'),
+    pdf: async () => (await import('./pdfRecibo')).reciboAPdf(p, r, total),
+    nombreArchivo: `recibo-${numero}-${slug(quien)}`,
   }
 }

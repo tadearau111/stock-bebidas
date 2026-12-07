@@ -41,3 +41,24 @@ const existe = async () => !!(await admin.from('presupuestos').select('id').eq('
 ok(!!p && !(await existe()), 'borrar un presupuesto lo manda a la papelera')
 ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p })).error && (await existe()), 'restaurarlo lo vuelve a poner')
 await admin.rpc('mandar_a_papelera', { p_tipo: 'presupuesto', p_id: r.data.id })
+
+// ---- Recibos
+{
+  const pr = (await admin.from('presupuestos').insert({ local_id: local, cliente: 'Recibos prueba ' + sufijo, fecha: '2027-03-27', personas: 120 }).select('id').single()).data.id
+  const r1 = await admin.from('recibos').insert({ presupuesto_id: pr, fecha: '2026-12-07', monto: 500000, forma_pago: 'transferencia', alias: 'hub.elhall', concepto: 'Seña' }).select('*').single()
+  ok(!r1.error && r1.data.local_id === local, 'recibo: se guarda (toma el local del presupuesto)')
+  const r2 = (await admin.from('recibos').insert({ presupuesto_id: pr, fecha: '2026-12-20', monto: 300000, forma_pago: 'efectivo' }).select('*').single()).data
+  ok(Number(r2.numero) === Number(r1.data.numero) + 1, 'recibo: el número sigue solo (Nº correlativo)')
+  ok(!!(await admin.from('recibos').insert({ presupuesto_id: pr, monto: 5, forma_pago: 'cheque' })).error, 'recibo: solo efectivo o transferencia')
+  ok(!!(await admin.from('recibos').insert({ presupuesto_id: pr, monto: 0, forma_pago: 'efectivo' })).error, 'recibo: no se puede de $ 0')
+  ok(((await noche.from('recibos').select('id').eq('presupuesto_id', pr)).data ?? []).length === 0, 'administrador de la noche: NO ve los recibos')
+  const cuantos = async () => ((await admin.from('recibos').select('id').eq('presupuesto_id', pr)).data ?? []).length
+  const p1 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'recibo', p_id: r2.id })).data
+  ok((await cuantos()) === 1, 'borrar un recibo lo manda a la papelera')
+  ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p1 })).error && (await cuantos()) === 2, 'restaurarlo lo vuelve a poner')
+  ok(Number((await admin.from('recibos').select('numero').eq('id', r2.id).single()).data?.numero) === Number(r2.numero), 'y conserva su número')
+  const p2 = (await admin.rpc('mandar_a_papelera', { p_tipo: 'presupuesto', p_id: pr })).data
+  ok((await cuantos()) === 0, 'borrar el presupuesto se lleva sus recibos')
+  ok(!(await admin.rpc('restaurar_de_papelera', { p_id: p2 })).error && (await cuantos()) === 2, 'restaurar el presupuesto vuelve con sus recibos')
+  await admin.rpc('mandar_a_papelera', { p_tipo: 'presupuesto', p_id: pr })
+}

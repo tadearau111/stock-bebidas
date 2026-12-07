@@ -4,7 +4,7 @@
 import { fechaCorta, lineasPrecio, type Presupuesto } from '../calculos/presupuestos'
 
 /** Logo negro en alta resolución (para papel). Si falla, el PDF sale sin logo. */
-async function logo(): Promise<string | null> {
+export async function logo(): Promise<string | null> {
   try {
     const r = await fetch('/logo-hub-negro-hd.png')
     if (!r.ok) return null
@@ -20,14 +20,14 @@ async function logo(): Promise<string | null> {
   }
 }
 
-const NEGRO: [number, number, number] = [20, 20, 22]
-const GRIS: [number, number, number] = [110, 110, 115]
-const GRIS_CLARO: [number, number, number] = [244, 244, 246]
-const LINEA: [number, number, number] = [210, 210, 214]
+export const NEGRO: [number, number, number] = [20, 20, 22]
+export const GRIS: [number, number, number] = [110, 110, 115]
+export const GRIS_CLARO: [number, number, number] = [244, 244, 246]
+export const LINEA: [number, number, number] = [210, 210, 214]
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 /** "2027-03-27" → "Sábado 27 de marzo de 2027" */
-function fechaLarga(iso: string): string {
+export function fechaLarga(iso: string): string {
   const [a, m, d] = iso.split('-').map(Number)
   const dia = DIAS[new Date(a, m - 1, d).getDay()]
   const [, mes] = fechaCorta(iso).split(' ')
