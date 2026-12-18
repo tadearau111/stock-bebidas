@@ -76,11 +76,14 @@ export async function presupuestoAPdf(p: Presupuesto, opciones: { logo?: string 
   const altoCaja = datos.length * altoFila + 6
   doc.setFillColor(...GRIS_CLARO).roundedRect(m, y, util, altoCaja, 2.5, 2.5, 'F')
   let yy = y + 7.5
+  // Los valores arrancan después de la etiqueta más larga (así nunca se pisan)
+  doc.setFont('helvetica', 'bold').setFontSize(10.5)
+  const xValor = m + 6 + Math.max(...datos.map(([e]) => doc.getTextWidth(e))) + 5
   for (const [etiqueta, valor] of datos) {
     doc.setFont('helvetica', 'bold').setFontSize(10.5).setTextColor(...GRIS)
     doc.text(etiqueta, m + 6, yy)
     doc.setFont('helvetica', 'normal').setTextColor(...NEGRO)
-    doc.text(valor, m + 32, yy)
+    doc.text(valor, xValor, yy)
     yy += altoFila
   }
   y += altoCaja + 7

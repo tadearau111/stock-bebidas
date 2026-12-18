@@ -60,11 +60,14 @@ export async function reciboAPdf(p: Presupuesto, r: Recibo, totalHastaAhora: num
     const altoCaja = datos.length * 6 + 5
     doc.setFillColor(...GRIS_CLARO).roundedRect(m, y, util, altoCaja, 2, 2, 'F')
     let yy = y + 6.8
+    // Los valores arrancan después de la etiqueta más larga (así nunca se pisan)
+    doc.setFont('helvetica', 'bold').setFontSize(10.5)
+    const xValor = m + 6 + Math.max(...datos.map(([e]) => doc.getTextWidth(e))) + 5
     for (const [etiqueta, valor] of datos) {
       doc.setFont('helvetica', 'bold').setFontSize(10.5).setTextColor(...GRIS)
       doc.text(etiqueta, m + 6, yy)
       doc.setFont('helvetica', 'normal').setTextColor(...NEGRO)
-      doc.text(doc.splitTextToSize(valor, util - 52) as string[], m + 46, yy)
+      doc.text(doc.splitTextToSize(valor, ancho - m - 6 - xValor) as string[], xValor, yy)
       yy += 6
     }
     y += altoCaja + 8
